@@ -1,0 +1,60 @@
+# SoulSkins configuration. Restart the server after changing it.
+config-version = 1
+
+[cooldowns]
+# Seconds a player waits after a skin change. 0 switches the cooldown off.
+skin-change = 30
+# Seconds a player waits after a failed skin change.
+skin-error = 5
+
+[skins]
+# Skin for players who have none of their own: no chosen skin and no Minecraft account with
+# their name. Entries are account names or image URLs; with several, each player keeps one.
+default-enabled = false
+default = []
+# Give the default skin even to players whose name has a Minecraft account.
+default-for-premium = false
+# Online-mode and proxied players already arrive with their account's skin. Set this to true
+# to replace it with the skin of their name (or the default skin) anyway.
+always-apply = false
+# Minutes a looked-up skin is used before Mojang is asked again.
+expire-minutes = 15
+
+[restrictions]
+# Account names players cannot choose (bypass: skinsrestorer.bypassdisabled).
+disabled-enabled = false
+disabled = ["steve", "owner"]
+# When enabled, /skin url accepts image URLs only from these sites.
+urls-enabled = false
+urls = [
+  "https://i.imgur.com",
+  "http://i.imgur.com",
+  "https://storage.googleapis.com",
+  "http://storage.googleapis.com",
+  "https://cdn.discordapp.com",
+  "http://cdn.discordapp.com",
+  "https://textures.minecraft.net",
+  "http://textures.minecraft.net",
+]
+
+[menu]
+# Title of the /skins menu; MiniMessage markup and placeholders work.
+title = "Choose a skin"
+# Skins always offered in the menu: account names or image URLs, e.g. ["Notch", "jeb_"].
+skins = []
+
+[mojang]
+# Longest time a joining player waits for Mojang, in milliseconds (at most 10000). When the
+# lookup takes longer the player joins without it and gets the skin later.
+login-timeout-ms = 3000
+# Where names and skins are looked up.
+name-url = "https://api.minecraftservices.com/minecraft/profile/lookup/name/{name}"
+profile-url = "https://sessionserver.mojang.com/session/minecraft/profile/{uuid}?unsigned=false"
+
+[mineskin]
+# Skins from image URLs are signed by MineSkin (https://mineskin.org), which requires an API
+# key for plugins. Create one at https://account.mineskin.org/keys. Empty: the feature is off.
+api-key = ""
+# By default MineSkin lists generated skins in its public gallery. true hides them there.
+secret-skins = false
+url = "https://api.mineskin.org"

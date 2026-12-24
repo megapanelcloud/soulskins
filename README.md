@@ -1,0 +1,187 @@
+# SoulSkins
+
+<img src="docs/images/icon.png" alt="MegaPanel logo" width="96" align="right">
+
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+
+Player skins on offline-mode [Soulshale](https://soulshale.org) servers: every player gets the skin
+of the Minecraft account with their name, and can pick another one by account name, image URL or
+from a menu.
+
+SoulSkins is a native Soulshale plugin written in Rust. It is a port of the core of
+**[SkinsRestorer](https://github.com/SkinsRestorer/SkinsRestorer)** by the SkinsRestorer Team and
+its contributors, licensed like the original under the GPL-3.0. It is not the original and is not
+affiliated with its authors; see [Credits](#credits).
+
+![Four players who joined an offline-mode server, each with the skin of their name](docs/images/join.png)
+
+*Four players right after joining an offline-mode test server.*
+
+![The same players after the second one from the right was given another skin](docs/images/changed.png)
+
+*The same players after `skin set wizard Bob` on the console. Both pictures were taken with the free
+[Minecraft web client](https://github.com/zardoy/minecraft-web-client), not with Mojang's client.
+The skins were drawn for this project and served by a local stand-in for Mojang's skin service.*
+
+> [!TIP]
+> **Need a Minecraft server?** Host your Soulshale server at [MegaPanel](https://megapanel.cloud/): free Soulshale package, plugins, console and backups in one panel.
+
+Version 0.1.1 is built against Soulshale `0.1.0-beta.37` for Minecraft 26.4.1 (plugin API 1.0) and
+tested on `0.1.0-beta.38`.
+
+## Features
+
+- Skins by name when a player joins. The login never fails because of Mojang: after three seconds
+  (configurable) the player joins without the skin, and the plugin tries again a little later.
+- Requests to Mojang and MineSkin run on threads of the plugin's own, so a slow service does not
+  hold back the server or other plugins.
+- `/skin` to wear the skin of any account, an image URL, or to go back to one's own skin.
+- A `/skins` menu with the server's skins, the player's last nine and those of online players
+  (hidden players are left out).
+- Changes apply at once, without rejoining. Position, inventory and health stay as they are.
+- Optional default skins for names without an account.
+- Cooldown, blocked skin names, allowed image sites and permission nodes.
+- Choices and looked-up skins are kept across restarts.
+- English texts, translatable with `lang/<locale>.json`.
+- Online-mode servers and players behind a proxy keep the skin they log in with.
+
+## Installation
+
+1. Download `soulskins-0.1.1.soul` from the
+   [releases page](https://github.com/megapanelcloud/soulskins/releases) and put it into the
+   `plugins/` folder of the server. The released file is built for Linux on x86-64; for other
+   platforms see [Building](#building).
+2. Start the server. The folder `plugins/soulskins/` gets `config.toml`.
+3. The server must be able to reach `api.minecraftservices.com` and
+   `sessionserver.mojang.com`.
+
+For permissions for players who are not operators use a permission plugin such as soulshale-perms.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/skin`, `/skin help` | Shows the commands |
+| `/skin <name> [players]` | Wears the skin of the account `<name>`; `set` and `select` work too |
+| `/skin url <url> [classic\|slim]` | Wears a skin from an image; needs a [MineSkin key](#image-urls) |
+| `/skin clear [players]` | Removes the choice, back to one's own skin; also `reset` |
+| `/skin update [players]` | Looks the skin up again; also `refresh` |
+| `/skins` | Opens the skin menu |
+
+`[players]` takes names and selectors such as `@a`. The console can use the commands with players.
+
+## Permissions
+
+The nodes are named as in SkinsRestorer, so an existing permission setup keeps working.
+
+| Node | Default | Allows |
+|---|---|---|
+| `skinsrestorer.command` | everyone | `/skin` |
+| `skinsrestorer.command.gui` | everyone | `/skins` |
+| `skinsrestorer.command.set` | everyone | Choosing a skin by name |
+| `skinsrestorer.command.set.url` | everyone | Choosing a skin by image URL |
+| `skinsrestorer.command.clear` | everyone | `/skin clear` |
+| `skinsrestorer.command.update` | everyone | `/skin update` |
+| `skinsrestorer.command.set.other` | operators | Choosing the skin of others |
+| `skinsrestorer.command.clear.other` | operators | Clearing the choice of others |
+| `skinsrestorer.command.update.other` | operators | Updating the skin of others |
+| `skinsrestorer.bypasscooldown` | operators | No wait between changes |
+| `skinsrestorer.bypassdisabled` | operators | Choosing blocked skin names |
+
+## Configuration
+
+`plugins/soulskins/config.toml`. Restart the server after changing it.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `config-version` | `1` | Format of the file |
+| `cooldowns.skin-change` | `30` | Seconds a player waits after a change; `0` turns it off |
+| `cooldowns.skin-error` | `5` | Seconds a player waits after a failed change |
+| `skins.default-enabled` | `false` | Give default skins to players without a skin of their own |
+| `skins.default` | `[]` | Default skins, account names or image URLs; each player keeps one of them |
+| `skins.default-for-premium` | `false` | Use the default also for names that have an account |
+| `skins.always-apply` | `false` | Also replace the skin of online-mode and proxied players |
+| `skins.expire-minutes` | `15` | How long a looked-up skin is used before Mojang is asked again |
+| `restrictions.disabled-enabled` | `false` | Block the names in `disabled` |
+| `restrictions.disabled` | `["steve", "owner"]` | Account names players cannot choose |
+| `restrictions.urls-enabled` | `false` | Accept image URLs only from the sites in `urls` |
+| `restrictions.urls` | imgur, Google storage, Discord, Minecraft textures | Allowed sites |
+| `menu.title` | `"Choose a skin"` | Menu title; MiniMessage and placeholders work |
+| `menu.skins` | `[]` | Skins every player is offered in the menu |
+| `mojang.login-timeout-ms` | `3000` | Longest wait of a joining player, at most `10000` |
+| `mojang.name-url`, `mojang.profile-url` | Mojang | Where names and skins are looked up |
+| `mineskin.api-key` | `""` | Turns image URLs on |
+| `mineskin.secret-skins` | `false` | Hide generated skins from MineSkin's public gallery |
+| `mineskin.url` | `https://api.mineskin.org` | MineSkin API |
+
+### Image URLs
+
+A client only shows skins signed by Mojang, so an image has to be turned into such a skin by
+[MineSkin](https://mineskin.org). MineSkin requires an API key for plugins, so the feature is off
+until `mineskin.api-key` holds one (create it at <https://account.mineskin.org/keys>). The image URL
+is sent to MineSkin, which downloads the image; its
+[terms](https://legal.inventivetalent.org/terms/mineskin) apply.
+
+## Placeholders
+
+Through [soulshale-placeholders](https://github.com/MobilGame06/soulshale-placeholders) or any other
+plugin that uses the server's placeholder service:
+
+| Placeholder | Value | Example |
+|---|---|---|
+| `%soulskins_skin%` | Account name of the worn skin, `custom` for an image, else empty | `jeb_` |
+| `%soulskins_source%` | `chosen`, `own`, `default`, `login` or `none` | `chosen` |
+
+SoulSkins also resolves other plugins' placeholders in `menu.title`. It runs without
+soulshale-placeholders.
+
+## Good to know
+
+- Differences to SkinsRestorer, the data the plugin keeps and what happens when Mojang is down are
+  described in [docs/GUIDE.md](docs/GUIDE.md).
+- Skin names in the menu are items: their texts are English for everyone.
+- A player's own client learns the new skin by a respawn packet; a dead player sees it after
+  respawning.
+
+## Building
+
+With Rust from `rust-toolchain.toml`:
+
+```sh
+cargo fmt --check
+cargo test
+cargo clippy --all-targets -- -D warnings
+scripts/package.sh
+```
+
+The script builds the plugin for your own platform and writes `dist/soulskins-<version>.soul` and
+`dist/SHA256SUMS`. The package runs on that platform only; on Linux the server needs a glibc at least
+as new as the one the plugin was built with uses.
+
+## Credits
+
+SoulSkins is based on [SkinsRestorer](https://github.com/SkinsRestorer/SkinsRestorer), Copyright (C)
+SkinsRestorer Team and contributors, GPL-3.0-or-later. The plugin was written anew in Rust for
+Soulshale in 2026. These parts follow the original closely:
+
+| Here | Follows |
+|---|---|
+| `src/logic/choose.rs` | Which skin a player gets (`PlayerStorageImpl.getSkinForPlayer`) |
+| `src/commands/`, `src/actions.rs` | Command names, aliases and behaviour (`SkinCommand`) |
+| `src/permissions.rs` | Permission node names and defaults |
+| `config.toml`, `src/config.rs` | Defaults of cooldowns, blocked skins and allowed sites |
+| `src/web/mineskin.rs`, `src/logic/mineskin.rs` | Use of the MineSkin API (`MineSkinAPIImpl`) |
+
+Please report problems with SoulSkins here, not to the SkinsRestorer project.
+
+## License
+
+SoulSkins is free software under the [GNU General Public License v3.0](LICENSE) or any later
+version. The licences of the libraries compiled into it are in
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES); the `.soul` package also carries the notices of the
+Rust standard library. The MegaPanel name and logo are not covered by the GPL-3.0 license.
+
+---
+Made by [MegaPanel](https://megapanel.cloud/) · Host your Soulshale server now at [megapanel.cloud](https://megapanel.cloud/)
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.

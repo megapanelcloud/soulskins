@@ -1,0 +1,6 @@
+#:schema https://soulshale.org/schemas/soulshale-plugin-1.json
+format = 1
+name = "SoulSkins"
+description = "Skins on offline servers: by player name or image URL, with a menu. A port of the core of SkinsRestorer."
+image = "docs/images/icon.png"
+category = "cosmetics"

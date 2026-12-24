@@ -1,0 +1,147 @@
+//! `/skin`: set, set by URL, clear and update, for oneself and for others.
+
+use soulshale_plugin::prelude::*;
+use soulshale_plugin::{Concurrent, Invocation, raw};
+
+use crate::SoulSkins;
+use crate::actions::{self, Change, Target};
+use crate::logic::input::{self, InputError};
+use crate::logic::skin::SkinRef;
+use crate::messages::{self, Actor};
+use crate::permissions;
+
+type Node = Command<SoulSkins, Concurrent>;
+
+fn actor(inv: &Invocation<'_>) -> Actor {
+    inv.player()
+        .map_or(Actor::Console, |p| Actor::Player(p.uuid()))
+}
+
+/// The players named by the command, or the one who runs it.
+fn targets(inv: &Invocation<'_>, others: bool) -> Result<Vec<Target>> {
+    let ids = if others {
+        inv.players("players")
+    } else {
+        vec![inv.player()?.uuid()]
+    };
+    ids.into_iter()
+        .map(|id| {
+            Ok(Target {
+                id,
+                name: raw::players::name(id)?,
+            })
+        })
+        .collect()
+}
+
+fn run(this: &SoulSkins, inv: &Invocation<'_>, others: bool, change: Change) -> Result<i32> {
+    actions::start(&this.app, actor(inv), targets(inv, others)?, change)?;
+    Ok(1)
+}
+
+fn wear(
+    this: &SoulSkins,
+    inv: &Invocation<'_>,
+    others: bool,
+    skin: std::result::Result<SkinRef, InputError>,
+) -> Result<i32> {
+    match skin {
+        Ok(skin) => run(this, inv, others, Change::Wear(skin)),
+        Err(error) => {
+            let key = match error {
+                InputError::Name => "soulskins.error.invalid-name",
+                InputError::Url => "soulskins.error.invalid-url",
+            };
+            messages::tell(actor(inv), key, &[]);
+            Ok(0)
+        }
+    }
+}
+
+fn help(_: &SoulSkins, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i32> {
+    for line in ["title", "set", "url", "clear", "update", "menu"] {
+        messages::tell(actor(inv), &format!("soulskins.help.{line}"), &[]);
+    }
+    Ok(1)
+}
+
+/// `<name> [players]`
+fn name_argument() -> Node {
+    Node::argument("name", ArgType::String)
+        .requires(permissions::SET)
+        .executes(|this, _, inv| {
+            wear(
+                this,
+                inv,
+                false,
+                input::parse(inv.string("name").unwrap_or_default()),
+            )
+        })
+        .then(
+            Node::argument("players", ArgType::Players)
+                .requires(permissions::SET_OTHER)
+                .executes(|this, _, inv| {
+                    wear(
+                        this,
+                        inv,
+                        true,
+                        input::parse(inv.string("name").unwrap_or_default()),
+                    )
+                }),
+        )
+}
+
+/// `<word> [players]` for the changes without a skin argument.
+fn plain(word: &str, node: &str, other: &str, change: fn() -> Change) -> Node {
+    Node::literal(word)
+        .requires(node)
+        .executes(move |this, _, inv| run(this, inv, false, change()))
+        .then(
+            Node::argument("players", ArgType::Players)
+                .requires(other)
+                .executes(move |this, _, inv| run(this, inv, true, change())),
+        )
+}
+
+pub fn register(load: &mut Load<SoulSkins, Concurrent>) -> Result<()> {
+    let mut skin = Node::literal("skin")
+        .requires(permissions::COMMAND)
+        .executes(help)
+        .then(Node::literal("help").executes(help))
+        .then(Node::literal("url").requires(permissions::SET_URL).then(
+            Node::argument("url", ArgType::GreedyString).executes(|this, _, inv| {
+                wear(
+                    this,
+                    inv,
+                    false,
+                    input::parse_url(inv.string("url").unwrap_or_default()),
+                )
+            }),
+        ))
+        .then(name_argument());
+    for word in ["set", "select"] {
+        skin = skin.then(
+            Node::literal(word)
+                .requires(permissions::SET)
+                .then(name_argument()),
+        );
+    }
+    for word in ["clear", "reset"] {
+        skin = skin.then(plain(
+            word,
+            permissions::CLEAR,
+            permissions::CLEAR_OTHER,
+            || Change::Clear,
+        ));
+    }
+    for word in ["update", "refresh"] {
+        let change = || Change::Update;
+        skin = skin.then(plain(
+            word,
+            permissions::UPDATE,
+            permissions::UPDATE_OTHER,
+            change,
+        ));
+    }
+    load.command(skin)
+}

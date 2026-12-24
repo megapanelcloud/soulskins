@@ -1,0 +1,15 @@
+# The package description the server reads before it loads the library.
+id = "soulskins"
+name = "SoulSkins"
+version = "0.1.1"
+# Plugin API version the plugin needs.
+api = "1.0"
+# Base name of the library: libsoulskins.so, soulskins.dll, libsoulskins.dylib
+library = "soulskins"
+# Logins are checked on several threads at once and may wait for a skin lookup.
+threading = "concurrent"
+soft-depends = ["soulshale-placeholders"]
+uses = ["files", "network"]
+# Nothing runs while nobody is online; skins and choices are saved when they change.
+sleep-safe = true
+description = "Skins on offline servers: by player name or image URL, with a menu."

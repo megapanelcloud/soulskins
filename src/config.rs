@@ -1,0 +1,242 @@
+//! `config.toml` as typed settings with checked values.
+
+use serde::Deserialize;
+
+use crate::logic::choose::Rules;
+use crate::logic::input;
+use crate::logic::skin::SkinRef;
+
+pub const DEFAULTS: &str = include_str!("../config.toml");
+/// The server waits this long at most for a joining player's skin.
+const MAX_LOGIN_TIMEOUT_MS: u64 = 10_000;
+
+#[derive(Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Settings {
+    pub config_version: u32,
+    pub cooldowns: Cooldown,
+    pub skins: Skin,
+    pub restrictions: Restrictions,
+    pub menu: Menu,
+    pub mojang: Mojang,
+    pub mineskin: MineSkin,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Cooldown {
+    pub skin_change: u64,
+    pub skin_error: u64,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Skin {
+    pub default_enabled: bool,
+    pub default: Vec<String>,
+    pub default_for_premium: bool,
+    pub always_apply: bool,
+    pub expire_minutes: u64,
+}
+
+#[derive(Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Restrictions {
+    pub disabled_enabled: bool,
+    pub disabled: Vec<String>,
+    pub urls_enabled: bool,
+    pub urls: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Menu {
+    pub title: String,
+    pub skins: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Mojang {
+    pub login_timeout_ms: u64,
+    pub name_url: String,
+    pub profile_url: String,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct MineSkin {
+    pub api_key: String,
+    pub secret_skins: bool,
+    pub url: String,
+}
+
+impl Default for Cooldown {
+    fn default() -> Self {
+        Cooldown {
+            skin_change: 30,
+            skin_error: 5,
+        }
+    }
+}
+
+impl Default for Skin {
+    fn default() -> Self {
+        Skin {
+            default_enabled: false,
+            default: Vec::new(),
+            default_for_premium: false,
+            always_apply: false,
+            expire_minutes: 15,
+        }
+    }
+}
+
+impl Default for Menu {
+    fn default() -> Self {
+        Menu {
+            title: "Choose a skin".to_owned(),
+            skins: Vec::new(),
+        }
+    }
+}
+
+impl Default for Mojang {
+    fn default() -> Self {
+        Mojang {
+            login_timeout_ms: 3000,
+            name_url: "https://api.minecraftservices.com/minecraft/profile/lookup/name/{name}"
+                .to_owned(),
+            profile_url:
+                "https://sessionserver.mojang.com/session/minecraft/profile/{uuid}?unsigned=false"
+                    .to_owned(),
+        }
+    }
+}
+
+impl Default for MineSkin {
+    fn default() -> Self {
+        MineSkin {
+            api_key: String::new(),
+            secret_skins: false,
+            url: "https://api.mineskin.org".to_owned(),
+        }
+    }
+}
+
+/// The entries that are account names or URLs, and the ones that are neither.
+pub fn skin_list(entries: &[String]) -> (Vec<SkinRef>, Vec<&str>) {
+    let mut skins = Vec::new();
+    let mut bad = Vec::new();
+    for entry in entries {
+        match input::parse(entry) {
+            Ok(skin) => skins.push(skin),
+            Err(_) => bad.push(entry.as_str()),
+        }
+    }
+    (skins, bad)
+}
+
+impl Settings {
+    /// Reads the file's text and brings every number into its range.
+    pub fn parse(text: &str) -> Result<Settings, String> {
+        let mut settings: Settings = toml::from_str(text).map_err(|e| describe(text, &e))?;
+        settings.mojang.login_timeout_ms =
+            settings.mojang.login_timeout_ms.min(MAX_LOGIN_TIMEOUT_MS);
+        Ok(settings)
+    }
+
+    pub fn rules(&self) -> Rules {
+        let skins = &self.skins;
+        Rules {
+            defaults: if skins.default_enabled {
+                skin_list(&skins.default).0
+            } else {
+                Vec::new()
+            },
+            default_for_premium: skins.default_for_premium,
+            always_apply: skins.always_apply,
+        }
+    }
+}
+
+/// What is wrong and in which line, without quoting the file: the line may hold the API key.
+fn describe(text: &str, error: &toml::de::Error) -> String {
+    let message = error.message();
+    // "invalid type: integer `5`, expected a string" repeats the value.
+    let message = match message.split_once(", expected ") {
+        // What an unquoted text that starts like a number gets.
+        Some((start, "nothing")) if start.starts_with("invalid ") => {
+            "not a valid value; texts need quotation marks".to_owned()
+        }
+        Some((start, expected)) if start.starts_with("invalid ") => {
+            format!("wrong value, expected {expected}")
+        }
+        _ => message.to_owned(),
+    };
+    let line = error
+        .span()
+        .and_then(|span| text.get(..span.start))
+        .map(|before| before.matches('\n').count() + 1);
+    match line {
+        Some(line) => format!("line {line}: {message}"),
+        None => message,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shipped_file_holds_the_defaults() {
+        let shipped = Settings::parse(DEFAULTS).unwrap();
+        let mut expected = Settings {
+            config_version: 1,
+            ..Settings::default()
+        };
+        expected.restrictions.disabled = vec!["steve".into(), "owner".into()];
+        expected.restrictions.urls = shipped.restrictions.urls.clone();
+        assert_eq!(shipped, expected);
+        assert_eq!(shipped.restrictions.urls.len(), 8);
+    }
+
+    #[test]
+    fn missing_keys_keep_defaults_and_numbers_are_limited() {
+        let settings = Settings::parse("[mojang]\nlogin-timeout-ms = 99999").unwrap();
+        assert_eq!(settings.mojang.login_timeout_ms, MAX_LOGIN_TIMEOUT_MS);
+        assert_eq!(settings.cooldowns.skin_change, 30);
+        assert!(Settings::parse("[cooldowns]\nskin-change = -1").is_err());
+    }
+
+    #[test]
+    fn errors_name_the_line_but_never_the_api_key() {
+        let key = "0f9a8b7c6d5e4f3a2b1c";
+        let typos = [
+            format!("api-key = {key}"),
+            format!("api-key = \"{key}"),
+            format!("api-key = {key}\""),
+            format!("api-key \"{key}\""),
+            format!("api-key = \"{key}\" x"),
+            "api-key = 1234567890".to_owned(),
+        ];
+        for typo in typos {
+            let error = Settings::parse(&format!("[mineskin]\n{typo}\n")).unwrap_err();
+            assert!(error.starts_with("line 2: "), "{error}");
+            assert!(
+                !error.contains(key) && !error.contains("1234567890"),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn default_skins_count_only_when_enabled() {
+        let mut settings = Settings::default();
+        settings.skins.default = vec!["bob".into(), "not a name".into()];
+        assert!(settings.rules().defaults.is_empty());
+        settings.skins.default_enabled = true;
+        assert_eq!(settings.rules().defaults, vec![SkinRef::name("bob")]);
+        assert_eq!(skin_list(&settings.skins.default).1, vec!["not a name"]);
+    }
+}
