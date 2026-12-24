@@ -29,8 +29,8 @@ In this order:
 - A name without an account is remembered for 10 minutes.
 
 Lookups for commands run on two threads for account names and two for images, so a hanging MineSkin
-does not hold back names. When too many are waiting, players are told to try again later. Skins
-that are cached need no lookup and are applied at once.
+does not hold back names. When too many are waiting, players are told to try again later. A skin
+that `/skin` or the menu picks and that is still fresh in the cache is applied without waiting.
 
 ## Image URLs
 
@@ -40,7 +40,7 @@ See [Image URLs](../README.md#image-urls) for the MineSkin key.
 - The image should be a 64x64 PNG that MineSkin can download from the internet.
 - The plugin never downloads the image itself.
 - The skin of an image is generated once and then taken from the cache. Change the URL to replace it.
-- At most three images are generated at the same time.
+- At most two images are generated at the same time.
 
 ## Data
 
