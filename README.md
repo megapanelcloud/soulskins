@@ -17,14 +17,23 @@ affiliated with its authors; see [Credits](#credits).
 
 *Four players right after joining an offline-mode test server.*
 
+> [!TIP]
+> **Need a Minecraft server?** Host your Soulshale server at [MegaPanel](https://megapanel.cloud/): free Soulshale package, plugins, console and backups in one panel.
+
 ![The same players after the second one from the right was given another skin](docs/images/changed.png)
 
 *The same players after `skin set wizard Bob` on the console. Both pictures were taken with the free
 [Minecraft web client](https://github.com/zardoy/minecraft-web-client), not with Mojang's client.
 The skins were drawn for this project and served by a local stand-in for Mojang's skin service.*
 
-> [!TIP]
-> **Need a Minecraft server?** Host your Soulshale server at [MegaPanel](https://megapanel.cloud/): free Soulshale package, plugins, console and backups in one panel.
+![The /skins menu: the viewer's skin on top, the skins to pick inside a frame, reset and close below](docs/images/menu.png)
+
+*The `/skins` menu in the same web client. That client draws every head with a default face; the
+heads carry the skin's texture, which Mojang's client shows.*
+
+![Chat with the clickable command help and the messages after two skin changes](docs/images/chat.png)
+
+*`/skin help` and two skin changes, also in the web client.*
 
 Version 0.1.1 is built against Soulshale `0.1.0-beta.37` for Minecraft 26.4.1 (plugin API 1.0) and
 tested on `0.1.0-beta.38`.
@@ -37,12 +46,15 @@ tested on `0.1.0-beta.38`.
   hold back the server or other plugins.
 - `/skin` to wear the skin of any account, an image URL, or to go back to one's own skin.
 - A `/skins` menu with the server's skins, the player's last nine and those of online players
-  (hidden players are left out).
+  (hidden players are left out). It shows the current skin, marks it among the others and says in
+  each tooltip what a click does.
+- Clickable command help, tab completion of skin names, a notice above the hotbar while a skin is
+  loading and short sounds that can be turned off.
 - Changes apply at once, without rejoining. Position, inventory and health stay as they are.
 - Optional default skins for names without an account.
 - Cooldown, blocked skin names, allowed image sites and permission nodes.
 - Choices and looked-up skins are kept across restarts.
-- English texts, translatable with `lang/<locale>.json`.
+- English texts, translatable with `lang/<locale>.json`; colours and prefix in `config.toml`.
 - Online-mode servers and players behind a proxy keep the skin they log in with.
 
 ## Installation
@@ -108,6 +120,9 @@ The nodes are named as in SkinsRestorer, so an existing permission setup keeps w
 | `restrictions.urls` | imgur, Google storage, Discord, Minecraft textures | Allowed sites |
 | `menu.title` | `"Choose a skin"` | Menu title; MiniMessage and placeholders work |
 | `menu.skins` | `[]` | Skins every player is offered in the menu |
+| `style.prefix` | `"Skins"` | Name before chat messages; `""` for none |
+| `style.accent`, `style.text`, `style.value`, `style.error` | `"#5ec8ff"`, `"gray"`, `"white"`, `"#ff6b6b"` | Colours of commands and hints, text, names and errors: a colour name or `#rrggbb` |
+| `sounds.enabled` | `true` | Sounds for the player who changes a skin or uses the menu |
 | `mojang.login-timeout-ms` | `3000` | Longest wait of a joining player, at most `10000` |
 | `mojang.name-url`, `mojang.profile-url` | Mojang | Where names and skins are looked up |
 | `mineskin.api-key` | `""` | Turns image URLs on |
@@ -139,7 +154,8 @@ soulshale-placeholders.
 
 - Differences to SkinsRestorer, the data the plugin keeps and what happens when Mojang is down are
   described in [docs/GUIDE.md](docs/GUIDE.md).
-- Skin names in the menu are items: their texts are English for everyone.
+- Item names and tooltips in the menu are not translated per player: everyone reads the texts of
+  `lang/en_us.json`.
 - A player's own client learns the new skin by a respawn packet; a dead player sees it after
   respawning.
 
@@ -167,7 +183,7 @@ Soulshale in 2026. These parts follow the original closely:
 | Here | Follows |
 |---|---|
 | `src/logic/choose.rs` | Which skin a player gets (`PlayerStorageImpl.getSkinForPlayer`) |
-| `src/commands/`, `src/actions.rs` | Command names, aliases and behaviour (`SkinCommand`) |
+| `src/commands/`, `src/actions/` | Command names, aliases and behaviour (`SkinCommand`) |
 | `src/permissions.rs` | Permission node names and defaults |
 | `config.toml`, `src/config.rs` | Defaults of cooldowns, blocked skins and allowed sites |
 | `src/web/mineskin.rs`, `src/logic/mineskin.rs` | Use of the MineSkin API (`MineSkinAPIImpl`) |

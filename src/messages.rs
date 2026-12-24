@@ -4,6 +4,8 @@ use soulshale_plugin::prelude::*;
 use soulshale_plugin::{TextColor, raw, translations};
 
 use crate::logic::cooldown::Refusal;
+use crate::logic::tone::{self, Tone};
+use crate::look::{self, Sound};
 use crate::skins::SkinError;
 
 /// Who asked for a change.
@@ -19,7 +21,7 @@ pub fn english(key: &str) -> String {
     translations::pattern(key, "en_us").unwrap_or_else(|_| key.to_owned())
 }
 
-fn fill(pattern: &str, args: &[&str]) -> String {
+pub fn fill(pattern: &str, args: &[&str]) -> String {
     let mut args = args.iter();
     let mut parts = pattern.split("%s");
     let mut text = parts.next().unwrap_or_default().to_owned();
@@ -30,26 +32,57 @@ fn fill(pattern: &str, args: &[&str]) -> String {
     text
 }
 
-fn color(key: &str) -> TextColor {
-    if key.starts_with("soulskins.error.") {
-        TextColor::RED
-    } else if key.starts_with("soulskins.help.") || key == "soulskins.working" {
-        TextColor::GRAY
-    } else {
-        TextColor::GREEN
+/// A translated text with its values picked out.
+fn translated(key: &str, args: &[&str], color: TextColor) -> Component {
+    let value = look::color(&look::get().style.value);
+    Component::translatable(key)
+        .args(args.iter().map(|a| Component::text(*a).color(value)))
+        .color(color)
+}
+
+/// A chat line that starts with the plugin's prefix.
+pub fn prefixed(line: Component) -> Component {
+    let style = &look::get().style;
+    let mut whole = Component::empty();
+    if !style.prefix.is_empty() {
+        whole = whole
+            .append(Component::text(style.prefix.clone()).color(look::color(&style.accent)))
+            .append(Component::text(" \u{203a} ").color(TextColor::DARK_GRAY));
     }
+    whole.append(line)
 }
 
 pub fn tell(actor: Actor, key: &str, args: &[&str]) {
     match actor {
         Actor::Console => soulshale_plugin::info!("{}", fill(&english(key), args)),
         Actor::Player(uuid) => {
-            let text = Component::translatable(key)
-                .args(args.iter().map(|a| Component::text(*a)))
-                .color(color(key));
+            let style = &look::get().style;
+            let (color, sound) = match tone::of(key) {
+                Tone::Failed => (&style.error, Some(Sound::Failed)),
+                Tone::Done => (&style.text, Some(Sound::Done)),
+                Tone::Plain => (&style.text, None),
+            };
+            let line = prefixed(translated(key, args, look::color(color)));
             // The player may have left meanwhile.
-            let _ = raw::players::send_message(uuid, &text.into());
+            let _ = raw::players::send_message(uuid, &line.into());
+            if let Some(sound) = sound {
+                look::play(uuid, sound);
+            }
         }
+    }
+}
+
+/// Says at once that a lookup runs: above the hotbar, or in the chat for an image, which takes
+/// longer than the hotbar text stays.
+pub fn working(actor: Actor, image: bool) {
+    match actor {
+        Actor::Player(uuid) if !image => {
+            let color = look::color(&look::get().style.text);
+            let text = translated("soulskins.working", &[], color);
+            let _ = Player::new(uuid).action_bar(text);
+        }
+        _ if image => tell(actor, "soulskins.working.image", &[]),
+        _ => tell(actor, "soulskins.working", &[]),
     }
 }
 

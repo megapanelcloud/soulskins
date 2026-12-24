@@ -16,9 +16,7 @@ pub fn start(app: &Arc<App>, actor: Actor, targets: Vec<Target>, skin: SkinRef) 
         finish(app, actor, done);
         return;
     }
-    if app.skins.cached(&skin).is_none() {
-        messages::tell(actor, "soulskins.working", &[]);
-    }
+    messages::working(actor, app.skins.needs_generation(&skin));
     let wanted = skin.clone();
     in_background(app, actor, Some(&wanted), move |app| {
         wear(app, actor, &targets, &skin, turn)

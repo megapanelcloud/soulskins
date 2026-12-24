@@ -1,6 +1,7 @@
 //! `config.toml` as typed settings with checked values.
 
 use serde::Deserialize;
+use soulshale_plugin::TextColor;
 
 use crate::logic::choose::Rules;
 use crate::logic::input;
@@ -20,6 +21,8 @@ pub struct Settings {
     pub menu: Menu,
     pub mojang: Mojang,
     pub mineskin: MineSkin,
+    pub style: Style,
+    pub sounds: Sounds,
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
@@ -69,6 +72,64 @@ pub struct MineSkin {
     pub api_key: String,
     pub secret_skins: bool,
     pub url: String,
+}
+
+/// Colours are names such as `gray` or `#rrggbb`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Style {
+    /// Put before chat messages; empty for none.
+    pub prefix: String,
+    pub accent: String,
+    pub text: String,
+    pub value: String,
+    pub error: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Sounds {
+    pub enabled: bool,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Style {
+            prefix: "Skins".to_owned(),
+            accent: "#5ec8ff".to_owned(),
+            text: "gray".to_owned(),
+            value: "white".to_owned(),
+            error: "#ff6b6b".to_owned(),
+        }
+    }
+}
+
+impl Default for Sounds {
+    fn default() -> Self {
+        Sounds { enabled: true }
+    }
+}
+
+impl Style {
+    /// Replaces what is no colour with the default and names those keys.
+    pub fn check_colors(&mut self) -> Vec<&'static str> {
+        let defaults = Style::default();
+        [
+            ("accent", &mut self.accent, defaults.accent),
+            ("text", &mut self.text, defaults.text),
+            ("value", &mut self.value, defaults.value),
+            ("error", &mut self.error, defaults.error),
+        ]
+        .into_iter()
+        .filter_map(|(key, color, default)| {
+            if TextColor::parse(color).is_some() {
+                return None;
+            }
+            *color = default;
+            Some(key)
+        })
+        .collect()
+    }
 }
 
 impl Default for Cooldown {
@@ -228,6 +289,18 @@ mod tests {
                 "{error}"
             );
         }
+    }
+
+    #[test]
+    fn a_wrong_colour_falls_back_to_the_default() {
+        let mut style = Style {
+            accent: "#12ab34".into(),
+            text: "grey-ish".into(),
+            ..Style::default()
+        };
+        assert_eq!(style.check_colors(), ["text"]);
+        assert_eq!(style.text, Style::default().text);
+        assert_eq!(style.accent, "#12ab34");
     }
 
     #[test]

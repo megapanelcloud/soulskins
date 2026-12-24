@@ -5,7 +5,9 @@ mod app;
 mod commands;
 mod config;
 mod events;
+mod lang;
 mod logic;
+mod look;
 mod menus;
 mod messages;
 mod permissions;
@@ -40,13 +42,16 @@ fn settings() -> Result<Settings> {
     let parsed = storage::read_config(&data_dir()?, config::DEFAULTS)
         .map_err(|e| e.to_string())
         .and_then(|text| Settings::parse(&text));
-    let settings = match parsed {
+    let mut settings = match parsed {
         Ok(settings) => settings,
         Err(e) => {
             soulshale_plugin::error!("config.toml is not usable, using the defaults: {e}");
             Settings::parse(config::DEFAULTS).map_err(Error::msg)?
         }
     };
+    for key in settings.style.check_colors() {
+        soulshale_plugin::warn!("config.toml: style.{key} is no colour; using the default");
+    }
     for list in [&settings.skins.default, &settings.menu.skins] {
         for entry in config::skin_list(list).1 {
             soulshale_plugin::warn!("config.toml: {entry} is no account name or URL; ignored");
@@ -105,6 +110,11 @@ fn fetch_menu_skins(app: &Arc<App>) {
 impl ConcurrentPlugin for SoulSkins {
     fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
         let settings = settings()?;
+        look::set(look::Look {
+            style: settings.style.clone(),
+            sounds: settings.sounds.clone(),
+        });
+        lang::fill_missing()?;
         let (store, warning) = Store::open(&data_dir()?, unix_now());
         if let Some(warning) = warning {
             soulshale_plugin::error!("{warning}");

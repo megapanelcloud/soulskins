@@ -15,6 +15,7 @@ pub fn start(app: &Arc<App>, actor: Actor, targets: Vec<Target>) {
         .iter()
         .filter_map(|t| app.skins.store.read(|d| d.chosen(t.id.to_u128())))
         .find(|s| app.skins.needs_generation(s));
+    messages::working(actor, image.is_some());
     in_background(app, actor, image.as_ref(), move |app| {
         // Every target is tried, also after one failed.
         let mut all = true;

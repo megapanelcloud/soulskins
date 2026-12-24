@@ -3,6 +3,25 @@
 All notable changes to this project are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- `style` and `sounds` in `config.toml`: prefix, colours and sounds. An existing file without them
+  gets the defaults.
+- Tab completion of the server's skins and the ones the player used.
+
+### Changed
+
+- The `/skins` menu has a frame, shows the current skin on top, marks it among the others and has
+  reset, close and page buttons in fixed places. A page holds 28 skins.
+- Every tooltip says what a click does, or why the skin cannot be picked.
+- `/skin help` lists only the commands the sender may use; a click types the command.
+- Chat messages share a prefix and colours, and errors say what to do.
+- While a skin loads, a notice shows above the hotbar; `/skin update` shows it too.
+- New English texts. The help lines have new keys (`soulskins.help.<command>.about`); translations of
+  the old help keys are no longer used.
+
 ## [0.1.1] - 2026-12-24
 
 ### Changed

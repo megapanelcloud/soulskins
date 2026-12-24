@@ -1,12 +1,15 @@
 //! `/skin`: set, set by URL, clear and update, for oneself and for others.
 
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{Concurrent, Invocation, raw};
+use soulshale_plugin::{Concurrent, Invocation, Sender, SuggestRequest, raw};
 
 use crate::SoulSkins;
 use crate::actions::{self, Change, Target};
+use crate::commands::help;
+use crate::config;
 use crate::logic::input::{self, InputError};
 use crate::logic::skin::SkinRef;
+use crate::logic::suggest;
 use crate::messages::{self, Actor};
 use crate::permissions;
 
@@ -58,17 +61,30 @@ fn wear(
     }
 }
 
-fn help(_: &SoulSkins, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i32> {
-    for line in ["title", "set", "url", "clear", "update", "menu"] {
-        messages::tell(actor(inv), &format!("soulskins.help.{line}"), &[]);
-    }
+fn help(this: &SoulSkins, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i32> {
+    help::send(this, actor(inv));
     Ok(1)
+}
+
+/// The server's skins and the ones the sender used, to complete a name.
+fn suggestions(this: &SoulSkins, request: &SuggestRequest<'_>) -> Vec<String> {
+    let app = &this.app;
+    let mut skins = config::skin_list(&app.settings.menu.skins).0;
+    if let Sender::Player(player) = request.sender() {
+        let id = player.to_u128();
+        skins.extend(app.skins.store.read(|d| d.history(id)));
+    }
+    let names = skins
+        .iter()
+        .filter_map(|skin| skin.account().map(str::to_owned));
+    suggest::matching(names, request.remaining())
 }
 
 /// `<name> [players]`
 fn name_argument() -> Node {
     Node::argument("name", ArgType::String)
         .requires(permissions::SET)
+        .suggests(|this, _, request| Ok(suggestions(this, request)))
         .executes(|this, _, inv| {
             wear(
                 this,

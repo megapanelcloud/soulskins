@@ -41,7 +41,7 @@ fn has(actor: Actor, node: &str) -> bool {
 }
 
 /// Why the actor may not choose this skin, as a text key.
-fn forbidden(app: &App, actor: Actor, skin: &SkinRef) -> Option<&'static str> {
+pub fn forbidden(app: &App, actor: Actor, skin: &SkinRef) -> Option<&'static str> {
     let rules = &app.settings.restrictions;
     match skin {
         SkinRef::Name { name } => (rules.disabled_enabled

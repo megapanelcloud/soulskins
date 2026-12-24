@@ -4,22 +4,19 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{PlayerView, Profile, abi, raw, services};
+use soulshale_plugin::{PlayerView, abi, raw, services};
 
+use super::items::{self, Lore};
 use crate::SoulSkins;
 use crate::actions::{self, Change, Target};
 use crate::app::{App, lock};
 use crate::config;
-use crate::logic::skin::{SkinRef, Texture};
-use crate::messages::{self, Actor, english};
+use crate::logic::layout::{self, CLOSE, EMPTY, NEXT, OWN, PER_PAGE, PREVIOUS, RESET, SIZE};
+use crate::logic::skin::{self, SkinRef, Texture};
+use crate::look::{self, Sound};
+use crate::messages::{self, Actor, english, fill};
 use crate::permissions;
 
-const SIZE: u32 = 54;
-const PAGE: usize = 45;
-const PREVIOUS: u32 = 45;
-const CLEAR: u32 = 49;
-const NEXT: u32 = 53;
-const EMPTY: u32 = 22;
 const MENU_TYPE: &str = "minecraft:generic_9x6";
 
 #[derive(Clone, Debug)]
@@ -74,29 +71,6 @@ fn entries(app: &App, viewer: Uuid) -> Result<Vec<Entry>> {
     Ok(entries)
 }
 
-fn label(kind: &str, name: &str, lore: Option<&str>) -> Result<ItemStack> {
-    let mut meta = ItemMeta::new().name(Text::mini(&format!("<!italic><yellow>{name}")));
-    if let Some(lore) = lore {
-        meta = meta.lore([Text::mini(&format!("<!italic><gray>{lore}"))]);
-    }
-    ItemStack::of(kind, 1)?.with(&meta)
-}
-
-fn head(entry: &Entry) -> Result<ItemStack> {
-    let custom = english("soulskins.menu.custom");
-    let name = entry.skin.account().unwrap_or(&custom);
-    let head = label("minecraft:player_head", name, Some(&english(entry.note)))?;
-    if let Some(texture) = &entry.texture {
-        let profile = Profile::default().property(
-            "textures",
-            texture.value.clone(),
-            texture.signature.clone(),
-        );
-        head.apply(&ItemMeta::new().profile(&profile))?;
-    }
-    Ok(head)
-}
-
 fn title(app: &App, viewer: Uuid) -> Text {
     let title = &app.settings.menu.title;
     let filled = services::resolve_placeholders(Some(viewer), title);
@@ -112,32 +86,96 @@ pub fn open_later(app: &Arc<App>, viewer: Uuid, page: usize) -> Result<()> {
     Ok(())
 }
 
-fn open(app: &App, ctx: &Ctx<'_>, viewer: Uuid, page: usize) -> Result<()> {
-    let entries = entries(app, viewer)?;
-    let pages = entries.len().div_ceil(PAGE).max(1);
-    let page = page.min(pages - 1);
-    let mut menu = Menu::chest(SIZE / 9, title(app, viewer));
-    for (slot, entry) in (0..).zip(entries.iter().skip(page * PAGE).take(PAGE)) {
-        menu = menu.set(slot, head(entry)?);
-    }
-    if entries.is_empty() {
-        menu = menu.set(
-            EMPTY,
-            label("minecraft:paper", &english("soulskins.menu.empty"), None)?,
-        );
-    }
+/// The viewer's own skin in the top row.
+fn own_head(worn: Option<&SkinRef>, viewer: Uuid) -> Result<ItemStack> {
+    let properties = raw::players::profile_properties(viewer)?;
+    let wearing = match worn {
+        Some(SkinRef::Name { name }) => fill(&english("soulskins.menu.own.wearing"), &[name]),
+        Some(SkinRef::Url { .. }) => english("soulskins.menu.custom"),
+        None => english("soulskins.menu.own.none"),
+    };
+    items::head(
+        &english("soulskins.menu.own"),
+        skin::textures_of(&properties).as_ref(),
+        false,
+        &[
+            Lore::Info(wearing),
+            Lore::Gap,
+            Lore::info("soulskins.menu.own.hint"),
+        ],
+    )
+}
+
+fn entry_head(app: &App, viewer: Uuid, entry: &Entry, worn: bool) -> Result<ItemStack> {
+    let custom = english("soulskins.menu.custom");
+    let name = entry.skin.account().unwrap_or(&custom);
+    let hint = match actions::forbidden(app, Actor::Player(viewer), &entry.skin) {
+        _ if !Player::new(viewer).has_permission(permissions::SET)? => {
+            Lore::Blocked(english("soulskins.error.permission"))
+        }
+        Some(key) => Lore::Blocked(english(key)),
+        None if worn => Lore::action("soulskins.menu.worn"),
+        None => Lore::action("soulskins.menu.wear"),
+    };
+    let lore = [Lore::info(entry.note), Lore::Gap, hint];
+    items::head(name, entry.texture.as_ref(), worn, &lore)
+}
+
+/// Back to the own skin, and close.
+fn buttons(menu: Menu, viewer: Uuid) -> Result<Menu> {
+    let hint = if Player::new(viewer).has_permission(permissions::CLEAR)? {
+        Lore::action("soulskins.menu.clear.click")
+    } else {
+        Lore::Blocked(english("soulskins.error.permission"))
+    };
+    let reset = items::button(
+        "minecraft:milk_bucket",
+        &english("soulskins.menu.clear"),
+        &[Lore::info("soulskins.menu.clear.about"), Lore::Gap, hint],
+    )?;
+    let close = items::button("minecraft:barrier", &english("soulskins.menu.close"), &[])?;
+    Ok(menu.set(RESET, reset).set(CLOSE, close))
+}
+
+fn arrows(mut menu: Menu, page: usize, pages: usize) -> Result<Menu> {
+    let lore = [items::page_of(page, pages)];
     if page > 0 {
         let name = english("soulskins.menu.previous");
-        menu = menu.set(PREVIOUS, label("minecraft:arrow", &name, None)?);
+        menu = menu.set(PREVIOUS, items::button("minecraft:arrow", &name, &lore)?);
     }
     if page + 1 < pages {
         let name = english("soulskins.menu.next");
-        menu = menu.set(NEXT, label("minecraft:arrow", &name, None)?);
+        menu = menu.set(NEXT, items::button("minecraft:arrow", &name, &lore)?);
     }
-    menu = menu.set(
-        CLEAR,
-        label("minecraft:barrier", &english("soulskins.menu.clear"), None)?,
-    );
+    Ok(menu)
+}
+
+fn open(app: &App, ctx: &Ctx<'_>, viewer: Uuid, page: usize) -> Result<()> {
+    let entries = entries(app, viewer)?;
+    let pages = layout::pages(entries.len());
+    let page = page.min(pages - 1);
+    let worn = lock(&app.sessions)
+        .get(viewer.to_u128())
+        .and_then(|s| s.skin.clone());
+    let worn_key = worn.as_ref().map(SkinRef::key);
+    let mut menu = Menu::chest(layout::ROWS, title(app, viewer));
+    for slot in (0..SIZE).filter(|&slot| layout::is_frame(slot)) {
+        menu = menu.set(slot, items::pane()?);
+    }
+    menu = menu.set(OWN, own_head(worn.as_ref(), viewer)?);
+    let shown = entries.iter().skip(page * PER_PAGE).take(PER_PAGE);
+    for (index, entry) in shown.enumerate() {
+        let worn = worn_key.as_ref() == Some(&entry.skin.key());
+        if let Some(slot) = layout::slot_of(index) {
+            menu = menu.set(slot, entry_head(app, viewer, entry, worn)?);
+        }
+    }
+    if entries.is_empty() {
+        let name = english("soulskins.menu.empty");
+        let lore = [Lore::info("soulskins.menu.empty.about")];
+        menu = menu.set(EMPTY, items::button("minecraft:paper", &name, &lore)?);
+    }
+    menu = buttons(arrows(menu, page, pages)?, viewer)?;
     let container = ctx.player(viewer).open(&menu)?;
     lock(&app.menus).insert(
         viewer.to_u128(),
@@ -154,33 +192,50 @@ fn open(app: &App, ctx: &Ctx<'_>, viewer: Uuid, page: usize) -> Result<()> {
 enum Picked {
     Change(Change),
     Page(usize),
+    Close,
 }
 
 fn picked(open: &Open, slot: u32) -> Option<Picked> {
-    let index = usize::try_from(slot).ok()?;
     match slot {
         PREVIOUS => open.page.checked_sub(1).map(Picked::Page),
-        NEXT => Some(Picked::Page(open.page + 1)),
-        CLEAR => Some(Picked::Change(Change::Clear)),
-        _ if index < PAGE => {
-            let entry = open.entries.get(open.page * PAGE + index)?;
+        NEXT => {
+            let next = open.page + 1;
+            (next < layout::pages(open.entries.len())).then_some(Picked::Page(next))
+        }
+        RESET => Some(Picked::Change(Change::Clear)),
+        CLOSE => Some(Picked::Close),
+        _ => {
+            let index = open.page * PER_PAGE + layout::index_of(slot)?;
+            let entry = open.entries.get(index)?;
             Some(Picked::Change(Change::Wear(entry.skin.clone())))
         }
-        _ => None,
     }
+}
+
+fn close(app: &App, ctx: &Ctx<'_>, viewer: Uuid) -> Result<()> {
+    ctx.player(viewer).close_menu()?;
+    lock(&app.menus).remove(&viewer.to_u128());
+    Ok(())
 }
 
 fn click(app: &Arc<App>, ctx: &Ctx<'_>, viewer: Uuid, picked: Picked) -> Result<()> {
     let change = match picked {
-        Picked::Page(page) => return open_later(app, viewer, page),
+        Picked::Page(page) => {
+            look::play(viewer, Sound::Page);
+            return open_later(app, viewer, page);
+        }
+        Picked::Close => {
+            look::play(viewer, Sound::Click);
+            return close(app, ctx, viewer);
+        }
         Picked::Change(change) => change,
     };
     let node = match change {
         Change::Clear => permissions::CLEAR,
         _ => permissions::SET,
     };
-    ctx.player(viewer).close_menu()?;
-    lock(&app.menus).remove(&viewer.to_u128());
+    look::play(viewer, Sound::Click);
+    close(app, ctx, viewer)?;
     let actor = Actor::Player(viewer);
     if !Player::new(viewer).has_permission(node)? {
         messages::tell(actor, "soulskins.error.permission", &[]);

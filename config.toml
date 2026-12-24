@@ -43,6 +43,19 @@ title = "Choose a skin"
 # Skins always offered in the menu: account names or image URLs, e.g. ["Notch", "jeb_"].
 skins = []
 
+[style]
+# The look of chat messages and the menu. Colours are names such as "gray" or "#rrggbb".
+# The name before chat messages; "" for none.
+prefix = "Skins"
+accent = "#5ec8ff"
+text = "gray"
+value = "white"
+error = "#ff6b6b"
+
+[sounds]
+# Short sounds for the player who changes a skin or uses the menu.
+enabled = true
+
 [mojang]
 # Longest time a joining player waits for Mojang, in milliseconds (at most 10000). When the
 # lookup takes longer the player joins without it and gets the skin later.

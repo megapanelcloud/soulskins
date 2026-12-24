@@ -1,3 +1,4 @@
-//! The plugin's menus.
+//! The menus.
 
+mod items;
 pub mod picker;
