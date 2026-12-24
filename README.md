@@ -22,18 +22,15 @@ affiliated with its authors; see [Credits](#credits).
 
 ![The same players after the second one from the right was given another skin](docs/images/changed.png)
 
-*The same players after `skin set wizard Bob` on the console. Both pictures were taken with the free
-[Minecraft web client](https://github.com/zardoy/minecraft-web-client), not with Mojang's client.
-The skins were drawn for this project and served by a local stand-in for Mojang's skin service.*
+*The same players after `skin set wizard Bob` on the console.*
 
 ![The /skins menu: the viewer's skin on top, the skins to pick inside a frame, reset and close below](docs/images/menu.png)
 
-*The `/skins` menu in the same web client. That client draws every head with a default face; the
-heads carry the skin's texture, which Mojang's client shows.*
+*The `/skins` menu.*
 
 ![Chat with the clickable command help and the messages after two skin changes](docs/images/chat.png)
 
-*`/skin help` and two skin changes, also in the web client.*
+*`/skin help` and two skin changes.*
 
 Version 0.2.0 is built against Soulshale `0.1.0-beta.37` for Minecraft 26.4.1 (plugin API 1.0) and
 tested on `0.1.0-beta.38`.
