@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+**Needs Soulshale `0.1.0-beta.39` or newer.** Older servers skip the plugin at start.
+
+### Changed
+
+- The `/skins` menu leaves out players who are hidden from the viewer, for each viewer on its own,
+  not only players hidden from everyone. A click on the head of a player who vanished or left while
+  the menu was open shows the menu anew instead of applying the skin.
+- `/skin <name|clear|update> <players>` leaves out players who are hidden from the sender.
+- `menu.online-skins` is no longer needed for vanish plugins.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

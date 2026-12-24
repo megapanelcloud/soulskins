@@ -9,7 +9,7 @@ with examples.
 ## This plugin
 
 - Kind: native (Rust)
-- Oldest Soulshale release supported: `v0.1.0-beta.37+mc26.4.1` (the SDK is pinned to it in
+- Oldest Soulshale release supported: `v0.1.0-beta.39+mc26.4.1` (the SDK is pinned to it in
   `Cargo.toml`)
 - Build: `cargo build --release`; `scripts/package.sh` writes the `.soul` package
 - Test: `cargo test` for the logic and the web clients (against a local stub); on a local server
@@ -70,10 +70,13 @@ A new feature gets a file of its own.
   the pre-login handler, which runs on login threads, may wait, and only up to its deadline.
 - **Stopping is short.** The server saves only after `disable`. Check `app.stop` after every
   blocking call and between players, and never join a thread without a deadline.
-- **Never `load.config`.** Its parse error quotes the config line, which may hold the API key.
+- **Config errors never quote the file.** A line may hold the API key; the settings are parsed in
+  `src/config.rs`, whose errors name the line and the reason only.
 - **No panics on input.** Check lengths and ranges of everything from players, commands, configs,
   files and web replies.
 - **Menus stay closed boxes.** Lock every click and drag while a menu is open.
+- **Hidden players.** Whatever shows or names another player leaves out the ones hidden from the
+  reader (`Player::hidden`), and a menu checks again at the click.
 - **Placeholders** are called from any thread: answer from memory, never block, never reveal
   image URLs.
 - **Least rights.** Permission nodes with safe defaults.

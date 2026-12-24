@@ -14,3 +14,4 @@ pub mod skin;
 pub mod suggest;
 pub mod tone;
 pub mod turns;
+pub mod visible;

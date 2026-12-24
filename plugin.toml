@@ -1,7 +1,7 @@
 # The package description the server reads before it loads the library.
 id = "soulskins"
 name = "SoulSkins"
-version = "0.2.0"
+version = "0.3.0"
 # Plugin API version the plugin needs.
 api = "1.0"
 # Base name of the library: libsoulskins.so, soulskins.dll, libsoulskins.dylib
@@ -12,4 +12,4 @@ soft-depends = ["soulshale-placeholders"]
 uses = ["files", "network"]
 # Nothing runs while nobody is online; skins and choices are saved when they change.
 sleep-safe = true
-description = "Skins on offline servers: by player name or image URL, with a menu."
+description = "Skins on offline servers: by player name or image URL, with a menu. Needs Soulshale 0.1.0-beta.39 or newer."

@@ -32,8 +32,9 @@ affiliated with its authors; see [Credits](#credits).
 
 *`/skin help` and two skin changes.*
 
-Version 0.2.0 is built against Soulshale `0.1.0-beta.37` for Minecraft 26.4.1 (plugin API 1.0) and
-tested on `0.1.0-beta.38`.
+**Version 0.3.0 needs Soulshale `0.1.0-beta.39` or newer** (Minecraft 26.4.1, plugin API 1.0). An
+older server skips it at start with `its load failed`; use
+[version 0.2.0](https://github.com/megapanelcloud/soulskins/releases/tag/v0.2.0) there.
 
 ## Features
 
@@ -44,8 +45,8 @@ tested on `0.1.0-beta.38`.
 - `/skin` to wear the skin of any account, an image URL, or to go back to one's own skin.
 - A `/skins` menu with the server's skins, the player's last nine and those of online players,
   which `menu.online-skins` turns off. It shows the current skin, marks it among the others and
-  says in each tooltip what a click does. Players hidden from everyone are left out; see
-  [Vanished players](#vanished-players) for the others.
+  says in each tooltip what a click does. Players hidden from the viewer are left out; see
+  [Vanished players](#vanished-players).
 - Clickable command help, tab completion of skin names, a notice above the hotbar while a skin is
   loading and short sounds that can be turned off.
 - Changes apply at once, without rejoining. Position, inventory and health stay as they are.
@@ -57,7 +58,7 @@ tested on `0.1.0-beta.38`.
 
 ## Installation
 
-1. Download `soulskins-0.2.0.soul` from the
+1. Download `soulskins-0.3.0.soul` from the
    [releases page](https://github.com/megapanelcloud/soulskins/releases) and put it into the
    `plugins/` folder of the server. The released file is built for Linux on x86-64; for other
    platforms see [Building](#building).
@@ -139,10 +140,17 @@ refused; `/skin` is not affected by it.
 
 ### Vanished players
 
-The menu leaves out players who are hidden from everyone. Soulshale `0.1.0-beta.38` does not tell
-plugins who is hidden from a single viewer only, which is how many vanish plugins work, so the
-skin of such a player can show up in the `/skins` menu, marked as worn by an online player. Set
-`menu.online-skins = false` if that matters on your server.
+A player who is hidden from you, as vanish plugins do it, is not there for you:
+
+- `/skins` does not offer the skin that player wears. Every viewer gets their own list, so staff
+  who may see the player still find it. A skin that is also a server skin or one you used before
+  stays in the menu under that heading.
+- `/skin <name> <players>`, `/skin clear <players>` and `/skin update <players>` leave that player
+  out, also with `@a`, so no answer names them. The console reaches everyone.
+
+A menu that is already open keeps its heads until you turn the page or open it again. Clicking the
+head of a player who vanished or left in the meantime does not apply it and shows the menu anew.
+`menu.online-skins = false` removes the skins of online players from the menu altogether.
 
 ### Image URLs
 

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{PlayerView, abi, raw, services};
+use soulshale_plugin::{abi, raw, services};
 
 use super::items::{self, Lore};
 use crate::SoulSkins;
@@ -14,6 +14,7 @@ use crate::app::{App, lock};
 use crate::config;
 use crate::logic::layout::{self, CLOSE, EMPTY, NEXT, OWN, PER_PAGE, PREVIOUS, RESET, SIZE};
 use crate::logic::skin::{self, SkinRef, Texture};
+use crate::logic::visible;
 use crate::look::{self, Sound};
 use crate::messages::{self, Actor, english, fill};
 use crate::permissions;
@@ -25,6 +26,8 @@ pub struct Entry {
     skin: SkinRef,
     texture: Option<Texture>,
     note: &'static str,
+    /// Offered only because a player online wears it.
+    online: bool,
 }
 
 /// The menu a player has open.
@@ -35,20 +38,23 @@ pub struct Open {
     entries: Vec<Entry>,
 }
 
-/// What the other online players wear.
+/// What the other online players wear, of those the viewer may see.
 fn online(app: &App, viewer: Uuid) -> Result<Vec<SkinRef>> {
-    // Hidden players, such as operators watching, must not show up by their skin. Players hidden
-    // from this viewer only cannot be told apart; `menu.online-skins` turns the list off.
-    let hidden = PlayerView::hidden_by_default()?;
-    let mut skins = Vec::new();
-    for other in Player::online()? {
-        let id = other.uuid().to_u128();
-        if id == viewer.to_u128() || hidden.iter().any(|h| h.to_u128() == id) {
-            continue;
-        }
-        skins.extend(lock(&app.sessions).get(id).and_then(|s| s.skin.clone()));
-    }
-    Ok(skins)
+    let hidden: Vec<u128> = Player::new(viewer)
+        .hidden()?
+        .iter()
+        .map(|id| id.to_u128())
+        .collect();
+    let others = Player::online()?
+        .into_iter()
+        .map(|other| other.uuid().to_u128())
+        .filter(|&id| id != viewer.to_u128())
+        .collect();
+    let sessions = lock(&app.sessions);
+    Ok(visible::seen(others, |&id| id, &hidden)
+        .into_iter()
+        .filter_map(|id| sessions.get(id).and_then(|s| s.skin.clone()))
+        .collect())
 }
 
 /// Configured skins, then the player's own history, then what others online wear; each once.
@@ -57,6 +63,7 @@ fn entries(app: &App, viewer: Uuid) -> Result<Vec<Entry>> {
         texture: app.skins.cached(&skin),
         skin,
         note,
+        online: false,
     };
     let mut entries: Vec<Entry> = config::skin_list(&app.settings.menu.skins)
         .0
@@ -71,7 +78,10 @@ fn entries(app: &App, viewer: Uuid) -> Result<Vec<Entry>> {
     );
     if app.settings.menu.online_skins {
         for skin in online(app, viewer)? {
-            entries.push(cached(skin, "soulskins.menu.online"));
+            entries.push(Entry {
+                online: true,
+                ..cached(skin, "soulskins.menu.online")
+            });
         }
     }
     let mut seen = HashSet::new();
@@ -85,7 +95,8 @@ fn title(app: &App, viewer: Uuid) -> Text {
     Text::mini(filled.as_deref().unwrap_or(title))
 }
 
-/// Opens the menu on the player's owner: a command's context may not open one itself.
+/// Opens the menu in a task of the player's owner, so that a click is done with its menu before
+/// the next one replaces it.
 pub fn open_later(app: &Arc<App>, viewer: Uuid, page: usize) -> Result<()> {
     let app = Arc::clone(app);
     scheduler::run_on(Owner::of_entity(viewer), 0, move |ctx| {
@@ -158,7 +169,7 @@ fn arrows(mut menu: Menu, page: usize, pages: usize) -> Result<Menu> {
     Ok(menu)
 }
 
-fn open(app: &App, ctx: &Ctx<'_>, viewer: Uuid, page: usize) -> Result<()> {
+pub fn open(app: &App, ctx: &Ctx<'_>, viewer: Uuid, page: usize) -> Result<()> {
     let entries = entries(app, viewer)?;
     let pages = layout::pages(entries.len());
     let page = page.min(pages - 1);
@@ -199,6 +210,11 @@ fn open(app: &App, ctx: &Ctx<'_>, viewer: Uuid, page: usize) -> Result<()> {
 /// What a click on a slot asks for.
 enum Picked {
     Change(Change),
+    /// A skin offered because someone online wore it when the page was built.
+    Online {
+        skin: SkinRef,
+        page: usize,
+    },
     Page(usize),
     Close,
 }
@@ -215,7 +231,13 @@ fn picked(open: &Open, slot: u32) -> Option<Picked> {
         _ => {
             let index = open.page * PER_PAGE + layout::index_of(slot)?;
             let entry = open.entries.get(index)?;
-            Some(Picked::Change(Change::Wear(entry.skin.clone())))
+            let skin = entry.skin.clone();
+            Some(if entry.online {
+                let page = open.page;
+                Picked::Online { skin, page }
+            } else {
+                Picked::Change(Change::Wear(skin))
+            })
         }
     }
 }
@@ -235,6 +257,15 @@ fn click(app: &Arc<App>, ctx: &Ctx<'_>, viewer: Uuid, picked: Picked) -> Result<
         Picked::Close => {
             look::play(viewer, Sound::Click);
             return close(app, ctx, viewer);
+        }
+        Picked::Online { skin, page } => {
+            // Whoever wore it may have vanished or left since; both look the same.
+            let key = skin.key();
+            if !online(app, viewer)?.iter().any(|s| s.key() == key) {
+                messages::tell(Actor::Player(viewer), "soulskins.error.gone", &[]);
+                return open_later(app, viewer, page);
+            }
+            Change::Wear(skin)
         }
         Picked::Change(change) => change,
     };

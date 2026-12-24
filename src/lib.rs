@@ -35,9 +35,6 @@ struct SoulSkins {
 }
 
 /// The settings of `config.toml`; the defaults when the file cannot be used.
-///
-/// The server's `load.config` is not used: its parse error quotes the line, which may hold the
-/// API key.
 fn settings() -> Result<Settings> {
     let parsed = storage::read_config(&data_dir()?, config::DEFAULTS)
         .map_err(|e| e.to_string())

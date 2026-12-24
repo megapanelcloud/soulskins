@@ -27,6 +27,7 @@
   "soulskins.error.disabled": "That skin is not allowed here. Choose another one.",
   "soulskins.error.apply": "The skin could not be applied. Try /skin update.",
   "soulskins.error.no-target": "No player found. Check the name or selector.",
+  "soulskins.error.gone": "That skin is no longer in the menu. Pick another one.",
   "soulskins.error.permission": "You do not have permission to do that.",
   "soulskins.error.cooldown": "Please wait %s s before changing your skin again.",
   "soulskins.error.busy": "Your last skin change is still running.",

@@ -43,9 +43,8 @@ urls = [
 title = "Choose a skin"
 # Skins always offered in the menu: account names or image URLs, e.g. ["Notch", "jeb_"].
 skins = []
-# Also offer the skins online players wear. Players hidden from everyone are always left out,
-# but the server does not tell plugins who is hidden from single viewers only, as many vanish
-# plugins do. Set this to false when such players must not show up.
+# Also offer the skins online players wear. Each player is only offered the skins of players
+# they can see, so vanished players stay out.
 online-skins = true
 
 [style]

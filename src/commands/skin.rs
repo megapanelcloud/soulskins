@@ -10,6 +10,7 @@ use crate::config;
 use crate::logic::input::{self, InputError};
 use crate::logic::skin::SkinRef;
 use crate::logic::suggest;
+use crate::logic::visible;
 use crate::messages::{self, Actor};
 use crate::permissions;
 
@@ -20,10 +21,19 @@ fn actor(inv: &Invocation<'_>) -> Actor {
         .map_or(Actor::Console, |p| Actor::Player(p.uuid()))
 }
 
-/// The players named by the command, or the one who runs it.
+/// The players named by the command, or the one who runs it. Players hidden from the sender are
+/// not there for it, so no answer names them.
 fn targets(inv: &Invocation<'_>, others: bool) -> Result<Vec<Target>> {
     let ids = if others {
-        inv.players("players")
+        let named = inv.players("players");
+        match inv.player() {
+            Ok(sender) => {
+                let hidden = sender.hidden()?;
+                let hidden: Vec<u128> = hidden.iter().map(|id| id.to_u128()).collect();
+                visible::seen(named, |id| id.to_u128(), &hidden)
+            }
+            Err(_) => named,
+        }
     } else {
         vec![inv.player()?.uuid()]
     };

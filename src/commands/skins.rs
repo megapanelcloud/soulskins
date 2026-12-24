@@ -11,8 +11,8 @@ pub fn register(load: &mut Load<SoulSkins, Concurrent>) -> Result<()> {
     load.command(
         Command::<SoulSkins, Concurrent>::literal("skins")
             .requires(permissions::GUI)
-            .executes(|this, _, inv| {
-                picker::open_later(&this.app, inv.player()?.uuid(), 0)?;
+            .executes(|this, ctx, inv| {
+                picker::open(&this.app, ctx, inv.player()?.uuid(), 0)?;
                 Ok(1)
             }),
     )

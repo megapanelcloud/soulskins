@@ -321,18 +321,18 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "soulshale-abi"
-version = "0.1.0-beta.37"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+version = "0.1.0-beta.39"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 
 [[package]]
 name = "soulshale-keys"
 version = "1.0.0"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 
 [[package]]
 name = "soulshale-plugin"
-version = "1.0.1"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+version = "2.0.0"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 dependencies = [
  "soulshale-abi",
  "soulshale-keys",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "soulskins"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
