@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use super::{Http, Reply};
 use crate::logic::mojang;
 use crate::logic::skin::Texture;
+use crate::workers::Stop;
 
 /// How long to pause when Mojang gives no `Retry-After`.
 const LIMIT_PAUSE: Duration = Duration::from_secs(60);
@@ -34,12 +35,14 @@ fn found(reply: Reply) -> Result<Option<String>, LookupError> {
     }
 }
 
-/// `name` must be a valid account name; `None` when there is no such account.
+/// `name` must be a valid account name; `None` when there is no such account. No further request
+/// follows once the server is stopping.
 pub fn skin(
     http: &Http,
     endpoints: &Endpoints,
     name: &str,
     deadline: Instant,
+    stop: &Stop,
 ) -> Result<Option<Texture>, LookupError> {
     let get = |url: String| {
         http.get(&url, deadline, None)
@@ -51,6 +54,11 @@ pub fn skin(
         return Ok(None);
     };
     let uuid = mojang::uuid(&body).ok_or_else(unreadable)?;
+    if stop.is_set() {
+        return Err(LookupError::Unavailable(
+            "the server is shutting down".to_owned(),
+        ));
+    }
     let Some(body) = get(mojang::url(&endpoints.profile_url, "{uuid}", &uuid))? else {
         return Ok(None);
     };
@@ -72,7 +80,9 @@ mod tests {
     }
 
     fn lookup(base: &str, name: &str, wait: Duration) -> Result<Option<Texture>, LookupError> {
-        skin(&Http::new(), &endpoints(base), name, Instant::now() + wait)
+        let deadline = Instant::now() + wait;
+        let stop = Stop::default();
+        skin(&Http::new(), &endpoints(base), name, deadline, &stop)
     }
 
     #[test]

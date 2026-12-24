@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::config::Settings;
 use crate::logic::choose::Rules;
@@ -16,6 +16,8 @@ use crate::workers::{Pool, Stop};
 
 /// Changed data is written this often, so that many lookups cause one write.
 const SAVE_EVERY: Duration = Duration::from_secs(30);
+/// The longest the server's shutdown waits for running jobs; it saves its worlds only after.
+const STOP_WAIT: Duration = Duration::from_secs(2);
 
 /// What is known about an online player; gone when it leaves.
 #[derive(Debug)]
@@ -80,9 +82,15 @@ impl App {
     /// Ends the threads and writes what is left.
     pub fn shut_down(&self) {
         self.stop.set();
-        self.names.stop();
-        self.images.stop();
-        self.saver.stop();
+        let pools = [&self.names, &self.images, &self.saver];
+        for pool in pools {
+            pool.close();
+        }
+        let deadline = Instant::now() + STOP_WAIT;
+        let left: usize = pools.iter().map(|p| p.join_until(deadline)).sum();
+        if left > 0 {
+            soulshale_plugin::info!("not waiting for {left} lookups that are still running");
+        }
         self.save();
     }
 

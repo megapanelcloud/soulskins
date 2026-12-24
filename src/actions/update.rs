@@ -20,6 +20,9 @@ pub fn start(app: &Arc<App>, actor: Actor, targets: Vec<Target>) {
         // Every target is tried, also after one failed.
         let mut all = true;
         for target in &targets {
+            if app.stop.is_set() {
+                break;
+            }
             all &= update(app, actor, target, turn);
         }
         all
@@ -40,6 +43,10 @@ fn update(app: &Arc<App>, actor: Actor, target: &Target, turn: u64) -> bool {
     } else {
         app.skins.dress(plan.clone(), Want::Refresh)
     };
+    // The server is stopping: nobody is told and nothing is put on anymore.
+    if app.stop.is_set() {
+        return false;
+    }
     if let Some(error) = &dressed.retry {
         messages::skin_error(actor, &target.name, error);
         return false;

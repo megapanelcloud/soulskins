@@ -102,7 +102,7 @@ pub fn refusal(actor: Actor, refusal: &Refusal) {
 pub fn skin_error(actor: Actor, skin_name: &str, error: &SkinError) {
     match error {
         SkinError::NotFound => tell(actor, "soulskins.error.not-found", &[skin_name]),
-        SkinError::RateLimited(pause) => {
+        SkinError::RateLimited(pause) | SkinError::Deferred(pause) => {
             tell(actor, "soulskins.error.rate-limited", &[&seconds(*pause)]);
         }
         SkinError::Unavailable(why) => {

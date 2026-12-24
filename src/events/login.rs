@@ -9,7 +9,7 @@ use crate::SoulSkins;
 use crate::app::{Session, lock};
 use crate::logic::choose::{self, Plan};
 use crate::logic::skin::{self, SkinRef};
-use crate::skins::{Source, Want};
+use crate::skins::{SkinError, Source, Want};
 
 pub fn register(load: &mut Load<SoulSkins, soulshale_plugin::Concurrent>) -> Result<()> {
     load.on::<event::PlayerPreLogin>()
@@ -30,7 +30,10 @@ pub fn register(load: &mut Load<SoulSkins, soulshale_plugin::Concurrent>) -> Res
                 let properties = skin::with_textures(&original, Some(texture));
                 e.set_profile(&Text::plain(skin::login_profile(&properties)));
             }
-            if let Some(error) = &dressed.retry {
+            // Deferred ones are not logged: a flood of made-up names must not fill the log.
+            if let Some(error) = &dressed.retry
+                && !matches!(error, SkinError::Deferred(_))
+            {
                 soulshale_plugin::info!("{name} joins without its skin for now: {error:?}");
             }
             let session = Session {

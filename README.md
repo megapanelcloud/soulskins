@@ -35,7 +35,7 @@ heads carry the skin's texture, which Mojang's client shows.*
 
 *`/skin help` and two skin changes, also in the web client.*
 
-Version 0.1.1 is built against Soulshale `0.1.0-beta.37` for Minecraft 26.4.1 (plugin API 1.0) and
+Version 0.2.0 is built against Soulshale `0.1.0-beta.37` for Minecraft 26.4.1 (plugin API 1.0) and
 tested on `0.1.0-beta.38`.
 
 ## Features
@@ -45,21 +45,22 @@ tested on `0.1.0-beta.38`.
 - Requests to Mojang and MineSkin run on threads of the plugin's own, so a slow service does not
   hold back the server or other plugins.
 - `/skin` to wear the skin of any account, an image URL, or to go back to one's own skin.
-- A `/skins` menu with the server's skins, the player's last nine and those of online players
-  (hidden players are left out). It shows the current skin, marks it among the others and says in
-  each tooltip what a click does.
+- A `/skins` menu with the server's skins, the player's last nine and those of online players,
+  which `menu.online-skins` turns off. It shows the current skin, marks it among the others and
+  says in each tooltip what a click does. Players hidden from everyone are left out; see
+  [Vanished players](#vanished-players) for the others.
 - Clickable command help, tab completion of skin names, a notice above the hotbar while a skin is
   loading and short sounds that can be turned off.
 - Changes apply at once, without rejoining. Position, inventory and health stay as they are.
 - Optional default skins for names without an account.
-- Cooldown, blocked skin names, allowed image sites and permission nodes.
+- Cooldown, blocked skin names, a list of allowed image sites and permission nodes.
 - Choices and looked-up skins are kept across restarts.
 - English texts, translatable with `lang/<locale>.json`; colours and prefix in `config.toml`.
 - Online-mode servers and players behind a proxy keep the skin they log in with.
 
 ## Installation
 
-1. Download `soulskins-0.1.1.soul` from the
+1. Download `soulskins-0.2.0.soul` from the
    [releases page](https://github.com/megapanelcloud/soulskins/releases) and put it into the
    `plugins/` folder of the server. The released file is built for Linux on x86-64; for other
    platforms see [Building](#building).
@@ -116,10 +117,11 @@ The nodes are named as in SkinsRestorer, so an existing permission setup keeps w
 | `skins.expire-minutes` | `15` | How long a looked-up skin is used before Mojang is asked again |
 | `restrictions.disabled-enabled` | `false` | Block the names in `disabled` |
 | `restrictions.disabled` | `["steve", "owner"]` | Account names players cannot choose |
-| `restrictions.urls-enabled` | `false` | Accept image URLs only from the sites in `urls` |
+| `restrictions.urls-enabled` | `true` | Accept image URLs only from the sites in `urls` |
 | `restrictions.urls` | imgur, Google storage, Discord, Minecraft textures | Allowed sites |
 | `menu.title` | `"Choose a skin"` | Menu title; MiniMessage and placeholders work |
 | `menu.skins` | `[]` | Skins every player is offered in the menu |
+| `menu.online-skins` | `true` | Also offer the skins online players wear; see [Vanished players](#vanished-players) |
 | `style.prefix` | `"Skins"` | Name before chat messages; `""` for none |
 | `style.accent`, `style.text`, `style.value`, `style.error` | `"#5ec8ff"`, `"gray"`, `"white"`, `"#ff6b6b"` | Colours of commands and hints, text, names and errors: a colour name or `#rrggbb` |
 | `sounds.enabled` | `true` | Sounds for the player who changes a skin or uses the menu |
@@ -129,6 +131,22 @@ The nodes are named as in SkinsRestorer, so an existing permission setup keeps w
 | `mineskin.secret-skins` | `false` | Hide generated skins from MineSkin's public gallery |
 | `mineskin.url` | `https://api.mineskin.org` | MineSkin API |
 
+### When skins are looked up on login
+
+The skin is looked up before the server checks bans and the whitelist, because a plugin can only
+give a player a skin before the login. So anyone who reaches the server, also with a made-up name,
+makes it ask Mojang. To keep such names from using up what Mojang allows, at most 30 names without
+a cached skin are looked up by themselves per minute. Beyond that a player joins without waiting
+and gets the skin once the limit has room again. Logins never wait for the limit and are never
+refused; `/skin` is not affected by it.
+
+### Vanished players
+
+The menu leaves out players who are hidden from everyone. Soulshale `0.1.0-beta.38` does not tell
+plugins who is hidden from a single viewer only, which is how many vanish plugins work, so the
+skin of such a player can show up in the `/skins` menu, marked as worn by an online player. Set
+`menu.online-skins = false` if that matters on your server.
+
 ### Image URLs
 
 A client only shows skins signed by Mojang, so an image has to be turned into such a skin by
@@ -136,6 +154,11 @@ A client only shows skins signed by Mojang, so an image has to be turned into su
 until `mineskin.api-key` holds one (create it at <https://account.mineskin.org/keys>). The image URL
 is sent to MineSkin, which downloads the image; its
 [terms](https://legal.inventivetalent.org/terms/mineskin) apply.
+
+Images are accepted only from the sites in `restrictions.urls`: by default Imgur
+(`i.imgur.com`), Google storage (`storage.googleapis.com`), Discord (`cdn.discordapp.com`) and
+`textures.minecraft.net`. A `config.toml` written by version 0.1.x says `urls-enabled = false` and
+keeps accepting every site until you set it to `true`.
 
 ## Placeholders
 

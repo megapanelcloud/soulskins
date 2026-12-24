@@ -27,6 +27,12 @@ In this order:
 - `/skin clear` takes the chosen skin off at once. The player's own skin follows when it can be
   looked up.
 - A name without an account is remembered for 10 minutes.
+- At most 30 names without a cached skin are looked up by themselves (logins and the later tries)
+  per minute. The others wait their turn; this does not count as one of the five tries.
+
+When the server stops, no further player of a running change is looked up, and the plugin waits at
+most two seconds for requests that are still running. What was not looked up is fetched at the
+next join.
 
 Lookups for commands run on two threads for account names and two for images, so a hanging MineSkin
 does not hold back names. When too many are waiting, players are told to try again later. A skin

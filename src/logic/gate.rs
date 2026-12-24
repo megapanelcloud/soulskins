@@ -1,12 +1,17 @@
 //! Keeps requests away from a service that asked for a pause or does not answer, so logins do
-//! not wait for it one after another.
+//! not wait for it one after another, and limits what unknown names can make the plugin ask.
 
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 /// How long logins stop asking after a request failed.
 const OUTAGE_PAUSE: Duration = Duration::from_secs(30);
 /// The longest pause a service can ask for; its answers are not to be trusted further.
 const LONGEST_PAUSE: Duration = Duration::from_secs(600);
+/// Automatic lookups of names without a cached skin per [`UNKNOWN_WINDOW`]. Anyone can log in
+/// with made-up names, which would otherwise use up what Mojang allows the server.
+const UNKNOWN_LIMIT: usize = 30;
+const UNKNOWN_WINDOW: Duration = Duration::from_secs(60);
 
 pub fn cap_pause(pause: Duration) -> Duration {
     pause.min(LONGEST_PAUSE)
@@ -26,6 +31,7 @@ pub fn retry_delay(closed_for: Duration, asked: Option<Duration>) -> Duration {
 pub struct Gate {
     limited_until: Option<Instant>,
     down_until: Option<Instant>,
+    unknown: VecDeque<Instant>,
 }
 
 fn remaining(until: Option<Instant>, now: Instant) -> Option<Duration> {
@@ -45,6 +51,27 @@ impl Gate {
 
     pub fn succeeded(&mut self) {
         self.down_until = None;
+    }
+
+    /// Counts an automatic lookup of an unknown name; how long to wait when there were too many.
+    pub fn unknown_name(&mut self, now: Instant) -> Result<(), Duration> {
+        let age = |at: &Instant| now.saturating_duration_since(*at);
+        while self
+            .unknown
+            .front()
+            .is_some_and(|at| age(at) >= UNKNOWN_WINDOW)
+        {
+            self.unknown.pop_front();
+        }
+        match self.unknown.front() {
+            Some(oldest) if self.unknown.len() >= UNKNOWN_LIMIT => {
+                Err(UNKNOWN_WINDOW.saturating_sub(age(oldest)))
+            }
+            _ => {
+                self.unknown.push_back(now);
+                Ok(())
+            }
+        }
     }
 
     /// The pause the service asked for; no request at all before it ends.
@@ -83,6 +110,20 @@ mod tests {
         assert_eq!(gate.limit_left(now), Some(Duration::from_secs(60)));
         assert!(!gate.open_for_login(now + Duration::from_secs(59)));
         assert!(gate.open_for_login(now + Duration::from_secs(61)));
+    }
+
+    #[test]
+    fn unknown_names_are_limited_per_window() {
+        let mut gate = Gate::default();
+        let now = Instant::now();
+        for _ in 0..UNKNOWN_LIMIT {
+            assert_eq!(gate.unknown_name(now), Ok(()));
+        }
+        let later = now + Duration::from_secs(20);
+        assert_eq!(gate.unknown_name(later), Err(Duration::from_secs(40)));
+        // Refused ones do not count, and the limit leaves commands and logins open.
+        assert!(gate.open_for_login(later));
+        assert_eq!(gate.unknown_name(now + UNKNOWN_WINDOW), Ok(()));
     }
 
     #[test]

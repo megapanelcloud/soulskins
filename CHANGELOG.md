@@ -5,10 +5,15 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
 ### Added
 
 - `style` and `sounds` in `config.toml`: prefix, colours and sounds. An existing file without them
   gets the defaults.
+- `menu.online-skins` in `config.toml` turns off the skins of online players in the menu, for
+  servers whose vanish plugin hides players from single viewers. The server does not tell plugins
+  about those yet.
 - Tab completion of the server's skins and the ones the player used.
 
 ### Changed
@@ -21,6 +26,18 @@ All notable changes to this project are documented in this file. The format foll
 - While a skin loads, a notice shows above the hotbar; `/skin update` shows it too.
 - New English texts. The help lines have new keys (`soulskins.help.<command>.about`); translations of
   the old help keys are no longer used.
+- `restrictions.urls-enabled` is now `true` by default, so image URLs are only accepted from the
+  listed sites. A `config.toml` that already says `urls-enabled = false`, as every file written by
+  0.1.x does, is left alone; set it to `true` to use the list. A file without the key now uses it.
+- At most 30 names without a cached skin are looked up by themselves per minute, so logins with
+  made-up names cannot use up Mojang's limit. Players beyond that get their skin shortly after
+  joining; logins never wait for the limit.
+
+### Fixed
+
+- Stopping the server no longer waits for every player of `/skin update @a` or `/skin clear @a`.
+  The loops end, and the plugin waits at most two seconds for a request that is still running
+  before the server saves.
 
 ## [0.1.1] - 2026-12-24
 

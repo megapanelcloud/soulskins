@@ -42,7 +42,7 @@ pub struct Skin {
     pub expire_minutes: u64,
 }
 
-#[derive(Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct Restrictions {
     pub disabled_enabled: bool,
@@ -56,6 +56,8 @@ pub struct Restrictions {
 pub struct Menu {
     pub title: String,
     pub skins: Vec<String>,
+    /// Offer the skins online players wear.
+    pub online_skins: bool,
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
@@ -158,6 +160,27 @@ impl Default for Menu {
         Menu {
             title: "Choose a skin".to_owned(),
             skins: Vec::new(),
+            online_skins: true,
+        }
+    }
+}
+
+impl Default for Restrictions {
+    fn default() -> Self {
+        let sites = [
+            "i.imgur.com",
+            "storage.googleapis.com",
+            "cdn.discordapp.com",
+            "textures.minecraft.net",
+        ];
+        Restrictions {
+            disabled_enabled: false,
+            disabled: vec!["steve".to_owned(), "owner".to_owned()],
+            urls_enabled: true,
+            urls: sites
+                .iter()
+                .flat_map(|site| [format!("https://{site}"), format!("http://{site}")])
+                .collect(),
         }
     }
 }
@@ -252,14 +275,21 @@ mod tests {
     #[test]
     fn the_shipped_file_holds_the_defaults() {
         let shipped = Settings::parse(DEFAULTS).unwrap();
-        let mut expected = Settings {
+        let expected = Settings {
             config_version: 1,
             ..Settings::default()
         };
-        expected.restrictions.disabled = vec!["steve".into(), "owner".into()];
-        expected.restrictions.urls = shipped.restrictions.urls.clone();
         assert_eq!(shipped, expected);
-        assert_eq!(shipped.restrictions.urls.len(), 8);
+    }
+
+    #[test]
+    fn the_site_list_is_on_unless_a_file_turns_it_off() {
+        let missing = Settings::parse("[restrictions]\ndisabled-enabled = true").unwrap();
+        assert!(missing.restrictions.urls_enabled);
+        assert_eq!(missing.restrictions.urls.len(), 8);
+        // What files written by earlier versions say stays.
+        let old = Settings::parse("[restrictions]\nurls-enabled = false").unwrap();
+        assert!(!old.restrictions.urls_enabled);
     }
 
     #[test]

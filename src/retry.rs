@@ -57,11 +57,17 @@ fn attempt(app: &Arc<App>, mut wait: Wait) {
         return;
     }
     let dressed = app.skins.dress(plan, Want::Retry);
+    if app.stop.is_set() {
+        return;
+    }
     if let Some(error) = &dressed.retry {
-        wait.attempts -= 1;
+        // A turn that only waits for the limit on unknown names is no failed attempt.
+        if !matches!(error, SkinError::Deferred(_)) {
+            wait.attempts -= 1;
+        }
         if wait.attempts > 0 {
             let asked = match error {
-                SkinError::RateLimited(pause) => Some(*pause),
+                SkinError::RateLimited(pause) | SkinError::Deferred(pause) => Some(*pause),
                 _ => None,
             };
             schedule(app, wait, gate::retry_delay(app.skins.closed_for(), asked));

@@ -29,7 +29,12 @@ fn wear(app: &Arc<App>, actor: Actor, targets: &[Target], skin: &SkinRef, turn: 
     let label = account
         .clone()
         .unwrap_or_else(|| messages::english("soulskins.menu.custom"));
-    let texture = match app.skins.resolve(skin, Want::Command) {
+    let found = app.skins.resolve(skin, Want::Command);
+    // The server is stopping: nobody is told and nothing is put on anymore.
+    if app.stop.is_set() {
+        return false;
+    }
+    let texture = match found {
         Ok(texture) => texture,
         Err(error) => {
             messages::skin_error(actor, &label, &error);

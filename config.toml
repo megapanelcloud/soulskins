@@ -24,8 +24,9 @@ expire-minutes = 15
 # Account names players cannot choose (bypass: skinsrestorer.bypassdisabled).
 disabled-enabled = false
 disabled = ["steve", "owner"]
-# When enabled, /skin url accepts image URLs only from these sites.
-urls-enabled = false
+# Image URLs (with a MineSkin key, see [mineskin]) are accepted only from these sites, also
+# those of [menu] skins. false accepts every site.
+urls-enabled = true
 urls = [
   "https://i.imgur.com",
   "http://i.imgur.com",
@@ -42,6 +43,10 @@ urls = [
 title = "Choose a skin"
 # Skins always offered in the menu: account names or image URLs, e.g. ["Notch", "jeb_"].
 skins = []
+# Also offer the skins online players wear. Players hidden from everyone are always left out,
+# but the server does not tell plugins who is hidden from single viewers only, as many vanish
+# plugins do. Set this to false when such players must not show up.
+online-skins = true
 
 [style]
 # The look of chat messages and the menu. Colours are names such as "gray" or "#rrggbb".

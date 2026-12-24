@@ -32,6 +32,9 @@ pub fn start(app: &Arc<App>, actor: Actor, targets: Vec<Target>) {
     in_background(app, actor, skin.as_ref(), move |app| {
         let mut all = true;
         for one in pending {
+            if app.stop.is_set() {
+                break;
+            }
             all &= follow(app, actor, one, turn);
         }
         all
@@ -90,6 +93,9 @@ fn follow(app: &Arc<App>, actor: Actor, pending: Pending, turn: u64) -> bool {
         shown,
     } = pending;
     let own = app.skins.dress(plan, Want::Command);
+    if app.stop.is_set() {
+        return false;
+    }
     if let Some(error) = &own.retry {
         messages::skin_error(actor, &target.name, error);
         retry::later(app, target.id, target.name, turn);

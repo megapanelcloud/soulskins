@@ -68,6 +68,8 @@ A new feature gets a file of its own.
   during the call. HTTP goes to the plugin's own threads (`src/workers.rs`), never to
   `scheduler::run_async`, whose threads all plugins share, and back with `scheduler::run_on`; only
   the pre-login handler, which runs on login threads, may wait, and only up to its deadline.
+- **Stopping is short.** The server saves only after `disable`. Check `app.stop` after every
+  blocking call and between players, and never join a thread without a deadline.
 - **Never `load.config`.** Its parse error quotes the config line, which may hold the API key.
 - **No panics on input.** Check lengths and ranges of everything from players, commands, configs,
   files and web replies.

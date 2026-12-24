@@ -1,4 +1,5 @@
-//! The `/skins` menu: the server's skins, the ones the player used and what others online wear.
+//! The `/skins` menu: the server's skins, the ones the player used and, unless turned off, what
+//! others online wear.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -34,6 +35,22 @@ pub struct Open {
     entries: Vec<Entry>,
 }
 
+/// What the other online players wear.
+fn online(app: &App, viewer: Uuid) -> Result<Vec<SkinRef>> {
+    // Hidden players, such as operators watching, must not show up by their skin. Players hidden
+    // from this viewer only cannot be told apart; `menu.online-skins` turns the list off.
+    let hidden = PlayerView::hidden_by_default()?;
+    let mut skins = Vec::new();
+    for other in Player::online()? {
+        let id = other.uuid().to_u128();
+        if id == viewer.to_u128() || hidden.iter().any(|h| h.to_u128() == id) {
+            continue;
+        }
+        skins.extend(lock(&app.sessions).get(id).and_then(|s| s.skin.clone()));
+    }
+    Ok(skins)
+}
+
 /// Configured skins, then the player's own history, then what others online wear; each once.
 fn entries(app: &App, viewer: Uuid) -> Result<Vec<Entry>> {
     let cached = |skin: SkinRef, note| Entry {
@@ -52,17 +69,8 @@ fn entries(app: &App, viewer: Uuid) -> Result<Vec<Entry>> {
             .into_iter()
             .map(|skin| cached(skin, "soulskins.menu.recent")),
     );
-    // Hidden players, such as operators watching, must not show up by their skin.
-    let hidden = PlayerView::hidden_by_default()?;
-    for other in Player::online()? {
-        let id = other.uuid().to_u128();
-        if hidden.iter().any(|h| h.to_u128() == id) {
-            continue;
-        }
-        let worn = lock(&app.sessions).get(id).and_then(|s| s.skin.clone());
-        if id != viewer.to_u128()
-            && let Some(skin) = worn
-        {
+    if app.settings.menu.online_skins {
+        for skin in online(app, viewer)? {
             entries.push(cached(skin, "soulskins.menu.online"));
         }
     }

@@ -20,12 +20,15 @@ const BACKGROUND_WAIT: Duration = Duration::from_secs(10);
 /// How long a name without an account is remembered.
 const MISSING_FOR: Duration = Duration::from_secs(600);
 const MISSING_LIMIT: usize = 10_000;
+const STOPPING: &str = "the server is shutting down";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum SkinError {
     /// No account of that name.
     NotFound,
     RateLimited(Duration),
+    /// Too many unknown names were looked up by themselves; this one waits.
+    Deferred(Duration),
     Unavailable(String),
     /// Image URLs need a `MineSkin` key.
     UrlOff,
@@ -233,6 +236,17 @@ impl Skins {
         if let Some(pause) = limit {
             return or_stale(SkinError::RateLimited(pause));
         }
+        if self.stop.is_set() {
+            return or_stale(SkinError::Unavailable(STOPPING.to_owned()));
+        }
+        // Lookups nobody asked for, of names never found before: anyone can cause these.
+        if matches!(want, Want::Login(_) | Want::Retry)
+            && open
+            && stale.is_none()
+            && let Err(wait) = lock(&self.gate).unknown_name(now)
+        {
+            return Err(SkinError::Deferred(wait));
+        }
         let deadline = match want {
             Want::Login(_) | Want::Retry if !open => {
                 return or_stale(SkinError::Unavailable("Mojang did not answer".to_owned()));
@@ -240,7 +254,7 @@ impl Skins {
             Want::Login(deadline) => deadline,
             Want::Command | Want::Refresh | Want::Retry => now + BACKGROUND_WAIT,
         };
-        match mojang::skin(&self.http, &self.mojang, name, deadline) {
+        match mojang::skin(&self.http, &self.mojang, name, deadline, &self.stop) {
             Ok(Some(texture)) => {
                 lock(&self.gate).succeeded();
                 lock(&self.missing).remove(&key);
@@ -295,7 +309,10 @@ impl Skins {
                 retry: None,
             },
             Err(error) => {
-                let retry = matches!(error, SkinError::RateLimited(_) | SkinError::Unavailable(_));
+                let retry = matches!(
+                    error,
+                    SkinError::RateLimited(_) | SkinError::Deferred(_) | SkinError::Unavailable(_)
+                );
                 Dressed {
                     texture: None,
                     skin: None,
@@ -380,6 +397,24 @@ mod tests {
         assert!(skins.resolve(&SkinRef::name("bob"), login()).is_ok());
         assert!(skins.resolve(&SkinRef::name("new"), login()).is_err());
         assert_eq!(requests.load(Ordering::SeqCst), before);
+    }
+
+    #[test]
+    fn made_up_names_cannot_make_logins_ask_without_end() {
+        let (skins, requests) = skins(15);
+        let mut deferred = 0;
+        for i in 0..100 {
+            let name = SkinRef::name(&format!("fake{i}"));
+            if let Err(SkinError::Deferred(_)) = skins.resolve(&name, login()) {
+                deferred += 1;
+            }
+        }
+        assert_eq!(requests.load(Ordering::SeqCst) + deferred, 100);
+        assert!(deferred >= 60);
+        // A command still asks, and the login stays open for cached skins.
+        assert!(skins.resolve(&SkinRef::name("bob"), Want::Command).is_ok());
+        assert!(skins.resolve(&SkinRef::name("bob"), login()).is_ok());
+        assert!(skins.closed_for().is_zero());
     }
 
     #[test]

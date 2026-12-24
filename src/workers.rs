@@ -58,6 +58,9 @@ pub struct Pool {
     threads: Mutex<Vec<JoinHandle<()>>>,
 }
 
+/// How often a stop looks whether the running jobs have ended.
+const STOP_CHECK: Duration = Duration::from_millis(10);
+
 /// The queue is full or the plugin shuts down.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Refused;
@@ -108,18 +111,34 @@ impl Pool {
         self.add(|queue| queue.push_at(due, Box::new(job)))
     }
 
-    /// Drops what still waits and returns when the running jobs have ended.
-    pub fn stop(&self) {
+    /// Drops what still waits and takes no new jobs; running ones go on.
+    pub fn close(&self) {
         {
             let mut state = lock(&self.shared.state);
             state.stopped = true;
             state.queue.clear();
         }
         self.shared.wake.notify_all();
-        for thread in lock(&self.threads).drain(..) {
-            // A thread only ends early by a panic, which was reported then.
-            let _ = thread.join();
+    }
+
+    /// Waits until `deadline` for the running jobs of a closed pool. A thread that is still busy
+    /// then, with a service that hangs, is left behind: the server never unloads the library, and
+    /// the job ends by itself after the timeout of its request. Returns how many were left.
+    pub fn join_until(&self, deadline: Instant) -> usize {
+        let mut threads = lock(&self.threads);
+        while !threads.iter().all(JoinHandle::is_finished) && Instant::now() < deadline {
+            thread::sleep(STOP_CHECK);
         }
+        let mut left = 0;
+        for thread in threads.drain(..) {
+            if thread.is_finished() {
+                // A thread only ends early by a panic, which was reported then.
+                let _ = thread.join();
+            } else {
+                left += 1;
+            }
+        }
+        left
     }
 }
 
@@ -166,6 +185,24 @@ mod tests {
     const PATIENCE: Duration = Duration::from_secs(5);
 
     #[test]
+    fn a_hanging_job_is_left_behind_at_the_deadline() {
+        let pool = Pool::start("test", 1, 1, 1).unwrap();
+        let (started, running) = mpsc::channel();
+        let (release, hold) = mpsc::channel::<()>();
+        pool.run(move || {
+            started.send(()).unwrap();
+            let _ = hold.recv_timeout(PATIENCE);
+        })
+        .unwrap();
+        running.recv_timeout(PATIENCE).unwrap();
+        let start = Instant::now();
+        pool.close();
+        assert_eq!(pool.join_until(start + Duration::from_millis(100)), 1);
+        assert!(start.elapsed() < PATIENCE);
+        release.send(()).unwrap();
+    }
+
+    #[test]
     fn a_full_queue_refuses_and_stop_waits_for_running_jobs() {
         let pool = Pool::start("test", 1, 1, 1).unwrap();
         let (started, running) = mpsc::channel();
@@ -181,7 +218,8 @@ mod tests {
         assert_eq!(pool.run(|| {}), Ok(()));
         assert_eq!(pool.run(|| {}), Err(Refused));
         release.send(()).unwrap();
-        pool.stop();
+        pool.close();
+        assert_eq!(pool.join_until(Instant::now() + PATIENCE), 0);
         assert_eq!(finished.try_recv(), Ok(()));
         assert_eq!(pool.run(|| {}), Err(Refused));
     }
@@ -196,7 +234,8 @@ mod tests {
         pool.run_after(delay, move || done.send(start.elapsed()).unwrap())
             .unwrap();
         assert!(finished.recv_timeout(PATIENCE).unwrap() >= delay);
-        pool.stop();
+        pool.close();
+        assert_eq!(pool.join_until(Instant::now() + PATIENCE), 0);
     }
 
     #[test]
