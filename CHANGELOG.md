@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-25
+
+### Fixed
+
+- The `/skins` menu closes when the plugin is reloaded or turned off. It used to stay open and
+  unguarded, so its icons could be taken as real items.
+
+### Changed
+
+- The Linux package also runs on older distributions (glibc 2.28 or newer instead of 2.34).
+
 ## [0.3.0] - 2026-12-24
 
 **Needs Soulshale `0.1.0-beta.39` or newer.** Older servers skip the plugin at start.

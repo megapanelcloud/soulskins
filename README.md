@@ -32,8 +32,8 @@ affiliated with its authors; see [Credits](#credits).
 
 *`/skin help` and two skin changes.*
 
-**Version 0.3.0 needs Soulshale `0.1.0-beta.39` or newer** (Minecraft 26.4.1, plugin API 1.0). An
-older server skips it at start with `its load failed`; use
+**Version 0.3.0 and newer need Soulshale `0.1.0-beta.39` or newer** (Minecraft 26.4.1, plugin API 1.0). An
+older server skips the plugin at start with `its load failed`; use
 [version 0.2.0](https://github.com/megapanelcloud/soulskins/releases/tag/v0.2.0) there.
 
 ## Features
@@ -58,7 +58,7 @@ older server skips it at start with `its load failed`; use
 
 ## Installation
 
-1. Download `soulskins-0.3.0.soul` from the
+1. Download `soulskins-0.3.1.soul` from the
    [releases page](https://github.com/megapanelcloud/soulskins/releases) and put it into the
    `plugins/` folder of the server. The released file is built for Linux on x86-64; for other
    platforms see [Building](#building).
@@ -199,8 +199,9 @@ scripts/package.sh
 ```
 
 The script builds the plugin for your own platform and writes `dist/soulskins-<version>.soul` and
-`dist/SHA256SUMS`. The package runs on that platform only; on Linux the server needs a glibc at least
-as new as the one the plugin was built with uses.
+`dist/SHA256SUMS`. The package runs on that platform only. With
+[cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) installed, a Linux package needs glibc
+2.28 or newer; without it, at least the glibc of the machine that built it.
 
 ## Credits
 

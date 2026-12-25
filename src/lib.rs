@@ -133,7 +133,8 @@ impl ConcurrentPlugin for SoulSkins {
         Ok(())
     }
 
-    fn disable(&self, _ctx: &Ctx<'_>) -> Result<()> {
+    fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
+        menus::picker::close_all(&self.app, ctx);
         self.app.shut_down();
         Ok(())
     }

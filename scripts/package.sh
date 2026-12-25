@@ -23,9 +23,17 @@ trap 'rm -rf "$out"' EXIT
 # Paths of this machine do not belong into a package. A target folder of its own keeps the
 # different flags from rebuilding everything in target/release.
 export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=home --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=$PWD=soulskins"
-cargo build --locked --release --target-dir target/package
+# With cargo-zigbuild a Linux package also runs on older distributions (glibc 2.28, as the
+# server itself).
+build=(cargo build)
+built=target/package/release
+if [[ "$target" == *-linux-gnu ]] && command -v cargo-zigbuild >/dev/null; then
+    build=(cargo zigbuild --target "$target.2.28")
+    built="target/package/$target/release"
+fi
+"${build[@]}" --locked --release --target-dir target/package
 mkdir -p "$out/native/$target" "$out/docs" "$out/lang" dist
-cp "target/package/release/$library" "$out/native/$target/"
+cp "$built/$library" "$out/native/$target/"
 cp plugin.toml README.md CHANGELOG.md "$out/"
 cp lang/*.json "$out/lang/"
 cp docs/*.md "$out/docs/"

@@ -248,6 +248,19 @@ fn close(app: &App, ctx: &Ctx<'_>, viewer: Uuid) -> Result<()> {
     Ok(())
 }
 
+/// Closes every menu still open, before nothing guards them any more: their items would be free
+/// to take.
+pub fn close_all(app: &App, ctx: &Ctx<'_>) {
+    // Closing runs the close handler, so the lock is released first. A menu that is no longer
+    // the plugin's own has left the map through that handler.
+    let viewers: Vec<u128> = lock(&app.menus).drain().map(|(id, _)| id).collect();
+    for id in viewers {
+        if let Err(e) = ctx.player(Uuid::from_u128(id)).close_menu() {
+            soulshale_plugin::warn!("could not close a skin menu: {e}");
+        }
+    }
+}
+
 fn click(app: &Arc<App>, ctx: &Ctx<'_>, viewer: Uuid, picked: Picked) -> Result<()> {
     let change = match picked {
         Picked::Page(page) => {
