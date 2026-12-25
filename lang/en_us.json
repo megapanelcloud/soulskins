@@ -32,6 +32,7 @@
   "soulskins.error.cooldown": "Please wait %s s before changing your skin again.",
   "soulskins.error.busy": "Your last skin change is still running.",
   "soulskins.error.queue-full": "Many skins are being looked up right now. Try again later.",
+  "soulskins.menu.title": "Choose a skin",
   "soulskins.menu.recent": "Used before",
   "soulskins.menu.configured": "Server skin",
   "soulskins.menu.online": "Worn by an online player",

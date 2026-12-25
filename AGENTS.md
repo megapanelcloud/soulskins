@@ -37,7 +37,7 @@ with examples.
 | `src/web/` | Mojang and MineSkin requests; blocking, only off world threads |
 | `src/storage.rs` | The only module that touches files |
 | `src/placeholders.rs` | The placeholder API |
-| `src/messages.rs`, `src/look.rs`, `src/lang.rs` | Chat texts, colours and sounds, missing texts |
+| `src/messages.rs`, `src/look.rs`, `src/lang.rs` | Chat texts, colours and sounds, languages |
 | `lang/`, `config.toml` | Texts and default config |
 
 A new feature gets a file of its own.

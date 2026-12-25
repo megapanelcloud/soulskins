@@ -1,12 +1,13 @@
-//! The items of the `/skins` menu. Item names are not translated by the server, so they read
-//! English or what the server's `lang/en_us.json` says.
+//! The items of the `/skins` menu. The server does not translate item names and tooltips, so
+//! they are written in the viewer's language.
 
 use soulshale_plugin::Profile;
 use soulshale_plugin::prelude::*;
 
+use crate::lang::Language;
 use crate::logic::skin::Texture;
 use crate::look;
-use crate::messages::{english, fill};
+use crate::messages::fill;
 
 /// A line of an item's name or tooltip in one of the configured colours, not italic.
 fn styled(color: &str, text: &str) -> Text {
@@ -22,12 +23,12 @@ pub enum Lore {
 }
 
 impl Lore {
-    pub fn info(key: &str) -> Lore {
-        Lore::Info(english(key))
+    pub fn info(language: &Language, key: &str) -> Lore {
+        Lore::Info(language.text(key))
     }
 
-    pub fn action(key: &str) -> Lore {
-        Lore::Action(english(key))
+    pub fn action(language: &Language, key: &str) -> Lore {
+        Lore::Action(language.text(key))
     }
 
     fn text(&self) -> Text {
@@ -72,7 +73,8 @@ pub fn head(name: &str, texture: Option<&Texture>, worn: bool, lore: &[Lore]) ->
 }
 
 /// `Page 2 of 3`.
-pub fn page_of(page: usize, pages: usize) -> Lore {
+pub fn page_of(language: &Language, page: usize, pages: usize) -> Lore {
     let (page, pages) = ((page + 1).to_string(), pages.to_string());
-    Lore::Info(fill(&english("soulskins.menu.page"), &[&page, &pages]))
+    let pattern = language.text("soulskins.menu.page");
+    Lore::Info(fill(&pattern, &[&page, &pages]))
 }

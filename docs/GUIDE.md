@@ -79,10 +79,13 @@ the API for other plugins and proxy support (BungeeCord, Velocity).
 
 ## Translating
 
-The server reads the texts from the `lang/` folder of the package: a `.soul` file is a zip archive,
-an unpacked plugin a folder. Copy `lang/en_us.json` to `lang/<locale>.json` (for example
-`de_de.json`) and translate the values. Chat messages follow each player's language. Item names and
-tooltips in the menu and the console always use `en_us`.
+Every player reads chat messages and the menu in the language of their game. English and German
+come with the plugin; German is used for every `de_*` language. The console is always English.
 
-A language file from an older version keeps working: texts it does not have yet are shown in
-English.
+For another language, or your own wording, the server reads the texts from the `lang/` folder of
+the package: a `.soul` file is a zip archive, an unpacked plugin a folder. Copy `lang/en_us.json`
+to `lang/<locale>.json` (for example `fr_fr.json`) and translate the values. A new release brings
+its own `en_us.json` and `de_de.json`, so keep a copy of changed ones.
+
+A language file from an older version keeps working: texts it does not have yet are shown in the
+built-in German or English.

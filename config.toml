@@ -39,8 +39,9 @@ urls = [
 ]
 
 [menu]
-# Title of the /skins menu; MiniMessage markup and placeholders work.
-title = "Choose a skin"
+# Title of the /skins menu; MiniMessage markup and placeholders work. "" shows "Choose a skin"
+# in the player's language.
+title = ""
 # Skins always offered in the menu: account names or image URLs, e.g. ["Notch", "jeb_"].
 skins = []
 # Also offer the skins online players wear. Each player is only offered the skins of players

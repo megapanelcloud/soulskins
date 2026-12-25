@@ -158,7 +158,7 @@ impl Default for Skin {
 impl Default for Menu {
     fn default() -> Self {
         Menu {
-            title: "Choose a skin".to_owned(),
+            title: String::new(),
             skins: Vec::new(),
             online_skins: true,
         }

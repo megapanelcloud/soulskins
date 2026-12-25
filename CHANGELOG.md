@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
+### Added
+
+- German texts. Every player reads menus, tooltips, messages and help in the language of their
+  game: German for every `de_*` language, otherwise English (or a `lang/<locale>.json` you add).
+  A change of the game's language counts for every menu opened after it.
+
+### Changed
+
+- The title of the `/skins` menu follows the player's language. `menu.title` now defaults to `""`;
+  a `config.toml` that still says `"Choose a skin"` is translated as well, any other title stays.
+
+### Fixed
+
+- A value of another plugin's placeholder in `menu.title` is shown as written and can no longer
+  act as formatting.
+
 ## [0.3.1] - 2026-12-25
 
 ### Fixed

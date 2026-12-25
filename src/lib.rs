@@ -111,13 +111,14 @@ impl ConcurrentPlugin for SoulSkins {
             style: settings.style.clone(),
             sounds: settings.sounds.clone(),
         });
-        lang::fill_missing()?;
+        lang::register_bundled()?;
         let (store, warning) = Store::open(&data_dir()?, unix_now());
         if let Some(warning) = warning {
             soulshale_plugin::error!("{warning}");
         }
         let app = Arc::new(app(settings, store)?);
         permissions::register(load)?;
+        events::locale::register(load)?;
         events::login::register(load)?;
         events::session::register(load)?;
         menus::picker::register(load)?;

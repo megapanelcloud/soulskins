@@ -1,8 +1,9 @@
 //! Texts of `lang/`, sent in each player's language; the console reads English.
 
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{TextColor, raw, translations};
+use soulshale_plugin::{TextColor, raw};
 
+use crate::lang::Language;
 use crate::logic::cooldown::Refusal;
 use crate::logic::tone::{self, Tone};
 use crate::look::{self, Sound};
@@ -15,10 +16,9 @@ pub enum Actor {
     Player(Uuid),
 }
 
-/// The English text of a key, for item names (which the server does not translate) and the
-/// console.
+/// The English text of a key, for the console.
 pub fn english(key: &str) -> String {
-    translations::pattern(key, "en_us").unwrap_or_else(|_| key.to_owned())
+    Language::english().text(key)
 }
 
 pub fn fill(pattern: &str, args: &[&str]) -> String {

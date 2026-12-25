@@ -1,7 +1,7 @@
 # The package description the server reads before it loads the library.
 id = "soulskins"
 name = "SoulSkins"
-version = "0.3.1"
+version = "0.4.0"
 # Plugin API version the plugin needs.
 api = "1.0"
 # Base name of the library: libsoulskins.so, soulskins.dll, libsoulskins.dylib

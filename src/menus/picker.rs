@@ -12,11 +12,12 @@ use crate::SoulSkins;
 use crate::actions::{self, Change, Target};
 use crate::app::{App, lock};
 use crate::config;
+use crate::lang::Language;
 use crate::logic::layout::{self, CLOSE, EMPTY, NEXT, OWN, PER_PAGE, PREVIOUS, RESET, SIZE};
 use crate::logic::skin::{self, SkinRef, Texture};
-use crate::logic::visible;
+use crate::logic::{text, visible};
 use crate::look::{self, Sound};
-use crate::messages::{self, Actor, english, fill};
+use crate::messages::{self, Actor, fill};
 use crate::permissions;
 
 const MENU_TYPE: &str = "minecraft:generic_9x6";
@@ -89,10 +90,17 @@ fn entries(app: &App, viewer: Uuid) -> Result<Vec<Entry>> {
     Ok(entries)
 }
 
-fn title(app: &App, viewer: Uuid) -> Text {
-    let title = &app.settings.menu.title;
-    let filled = services::resolve_placeholders(Some(viewer), title);
-    Text::mini(filled.as_deref().unwrap_or(title))
+fn title(app: &App, language: &Language, viewer: Uuid) -> Text {
+    let Some(title) = text::custom_title(&app.settings.menu.title) else {
+        return Text::plain(language.text("soulskins.menu.title"));
+    };
+    // Without a provider plugin the placeholders stay as written.
+    let resolve = |written: &str| {
+        services::resolve_placeholders(Some(viewer), written)
+            .ok()
+            .filter(|value| value != written)
+    };
+    Text::mini(&text::foreign(title, resolve))
 }
 
 /// Opens the menu in a task of the player's owner, so that a click is done with its menu before
@@ -106,64 +114,75 @@ pub fn open_later(app: &Arc<App>, viewer: Uuid, page: usize) -> Result<()> {
 }
 
 /// The viewer's own skin in the top row.
-fn own_head(worn: Option<&SkinRef>, viewer: Uuid) -> Result<ItemStack> {
+fn own_head(language: &Language, worn: Option<&SkinRef>, viewer: Uuid) -> Result<ItemStack> {
     let properties = raw::players::profile_properties(viewer)?;
     let wearing = match worn {
-        Some(SkinRef::Name { name }) => fill(&english("soulskins.menu.own.wearing"), &[name]),
-        Some(SkinRef::Url { .. }) => english("soulskins.menu.custom"),
-        None => english("soulskins.menu.own.none"),
+        Some(SkinRef::Name { name }) => fill(&language.text("soulskins.menu.own.wearing"), &[name]),
+        Some(SkinRef::Url { .. }) => language.text("soulskins.menu.custom"),
+        None => language.text("soulskins.menu.own.none"),
     };
     items::head(
-        &english("soulskins.menu.own"),
+        &language.text("soulskins.menu.own"),
         skin::textures_of(&properties).as_ref(),
         false,
         &[
             Lore::Info(wearing),
             Lore::Gap,
-            Lore::info("soulskins.menu.own.hint"),
+            Lore::info(language, "soulskins.menu.own.hint"),
         ],
     )
 }
 
-fn entry_head(app: &App, viewer: Uuid, entry: &Entry, worn: bool) -> Result<ItemStack> {
-    let custom = english("soulskins.menu.custom");
+fn entry_head(
+    app: &App,
+    language: &Language,
+    viewer: Uuid,
+    entry: &Entry,
+    worn: bool,
+) -> Result<ItemStack> {
+    let custom = language.text("soulskins.menu.custom");
     let name = entry.skin.account().unwrap_or(&custom);
     let hint = match actions::forbidden(app, Actor::Player(viewer), &entry.skin) {
         _ if !Player::new(viewer).has_permission(permissions::SET)? => {
-            Lore::Blocked(english("soulskins.error.permission"))
+            Lore::Blocked(language.text("soulskins.error.permission"))
         }
-        Some(key) => Lore::Blocked(english(key)),
-        None if worn => Lore::action("soulskins.menu.worn"),
-        None => Lore::action("soulskins.menu.wear"),
+        Some(key) => Lore::Blocked(language.text(key)),
+        None if worn => Lore::action(language, "soulskins.menu.worn"),
+        None => Lore::action(language, "soulskins.menu.wear"),
     };
-    let lore = [Lore::info(entry.note), Lore::Gap, hint];
+    let lore = [Lore::info(language, entry.note), Lore::Gap, hint];
     items::head(name, entry.texture.as_ref(), worn, &lore)
 }
 
 /// Back to the own skin, and close.
-fn buttons(menu: Menu, viewer: Uuid) -> Result<Menu> {
+fn buttons(menu: Menu, language: &Language, viewer: Uuid) -> Result<Menu> {
     let hint = if Player::new(viewer).has_permission(permissions::CLEAR)? {
-        Lore::action("soulskins.menu.clear.click")
+        Lore::action(language, "soulskins.menu.clear.click")
     } else {
-        Lore::Blocked(english("soulskins.error.permission"))
+        Lore::Blocked(language.text("soulskins.error.permission"))
     };
     let reset = items::button(
         "minecraft:milk_bucket",
-        &english("soulskins.menu.clear"),
-        &[Lore::info("soulskins.menu.clear.about"), Lore::Gap, hint],
+        &language.text("soulskins.menu.clear"),
+        &[
+            Lore::info(language, "soulskins.menu.clear.about"),
+            Lore::Gap,
+            hint,
+        ],
     )?;
-    let close = items::button("minecraft:barrier", &english("soulskins.menu.close"), &[])?;
+    let name = language.text("soulskins.menu.close");
+    let close = items::button("minecraft:barrier", &name, &[])?;
     Ok(menu.set(RESET, reset).set(CLOSE, close))
 }
 
-fn arrows(mut menu: Menu, page: usize, pages: usize) -> Result<Menu> {
-    let lore = [items::page_of(page, pages)];
+fn arrows(mut menu: Menu, language: &Language, page: usize, pages: usize) -> Result<Menu> {
+    let lore = [items::page_of(language, page, pages)];
     if page > 0 {
-        let name = english("soulskins.menu.previous");
+        let name = language.text("soulskins.menu.previous");
         menu = menu.set(PREVIOUS, items::button("minecraft:arrow", &name, &lore)?);
     }
     if page + 1 < pages {
-        let name = english("soulskins.menu.next");
+        let name = language.text("soulskins.menu.next");
         menu = menu.set(NEXT, items::button("minecraft:arrow", &name, &lore)?);
     }
     Ok(menu)
@@ -177,24 +196,25 @@ pub fn open(app: &App, ctx: &Ctx<'_>, viewer: Uuid, page: usize) -> Result<()> {
         .get(viewer.to_u128())
         .and_then(|s| s.skin.clone());
     let worn_key = worn.as_ref().map(SkinRef::key);
-    let mut menu = Menu::chest(layout::ROWS, title(app, viewer));
+    let language = Language::of(ctx, viewer);
+    let mut menu = Menu::chest(layout::ROWS, title(app, &language, viewer));
     for slot in (0..SIZE).filter(|&slot| layout::is_frame(slot)) {
         menu = menu.set(slot, items::pane()?);
     }
-    menu = menu.set(OWN, own_head(worn.as_ref(), viewer)?);
+    menu = menu.set(OWN, own_head(&language, worn.as_ref(), viewer)?);
     let shown = entries.iter().skip(page * PER_PAGE).take(PER_PAGE);
     for (index, entry) in shown.enumerate() {
         let worn = worn_key.as_ref() == Some(&entry.skin.key());
         if let Some(slot) = layout::slot_of(index) {
-            menu = menu.set(slot, entry_head(app, viewer, entry, worn)?);
+            menu = menu.set(slot, entry_head(app, &language, viewer, entry, worn)?);
         }
     }
     if entries.is_empty() {
-        let name = english("soulskins.menu.empty");
-        let lore = [Lore::info("soulskins.menu.empty.about")];
+        let name = language.text("soulskins.menu.empty");
+        let lore = [Lore::info(&language, "soulskins.menu.empty.about")];
         menu = menu.set(EMPTY, items::button("minecraft:paper", &name, &lore)?);
     }
-    menu = buttons(arrows(menu, page, pages)?, viewer)?;
+    menu = buttons(arrows(menu, &language, page, pages)?, &language, viewer)?;
     let container = ctx.player(viewer).open(&menu)?;
     lock(&app.menus).insert(
         viewer.to_u128(),

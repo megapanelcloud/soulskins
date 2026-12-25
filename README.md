@@ -53,12 +53,13 @@ older server skips the plugin at start with `its load failed`; use
 - Optional default skins for names without an account.
 - Cooldown, blocked skin names, a list of allowed image sites and permission nodes.
 - Choices and looked-up skins are kept across restarts.
-- English texts, translatable with `lang/<locale>.json`; colours and prefix in `config.toml`.
+- English and German texts, chosen by the language of each player's game; other languages with
+  `lang/<locale>.json`. Colours and prefix in `config.toml`.
 - Online-mode servers and players behind a proxy keep the skin they log in with.
 
 ## Installation
 
-1. Download `soulskins-0.3.1.soul` from the
+1. Download `soulskins-0.4.0.soul` from the
    [releases page](https://github.com/megapanelcloud/soulskins/releases) and put it into the
    `plugins/` folder of the server. The released file is built for Linux on x86-64; for other
    platforms see [Building](#building).
@@ -117,7 +118,7 @@ The nodes are named as in SkinsRestorer, so an existing permission setup keeps w
 | `restrictions.disabled` | `["steve", "owner"]` | Account names players cannot choose |
 | `restrictions.urls-enabled` | `true` | Accept image URLs only from the sites in `urls` |
 | `restrictions.urls` | imgur, Google storage, Discord, Minecraft textures | Allowed sites |
-| `menu.title` | `"Choose a skin"` | Menu title; MiniMessage and placeholders work |
+| `menu.title` | `""` | Menu title; MiniMessage and placeholders work. `""` is "Choose a skin" in the player's language |
 | `menu.skins` | `[]` | Skins every player is offered in the menu |
 | `menu.online-skins` | `true` | Also offer the skins online players wear; see [Vanished players](#vanished-players) |
 | `style.prefix` | `"Skins"` | Name before chat messages; `""` for none |
@@ -182,8 +183,6 @@ soulshale-placeholders.
 
 - Differences to SkinsRestorer, the data the plugin keeps and what happens when Mojang is down are
   described in [docs/GUIDE.md](docs/GUIDE.md).
-- Item names and tooltips in the menu are not translated per player: everyone reads the texts of
-  `lang/en_us.json`.
 - A player's own client learns the new skin by a respawn packet; a dead player sees it after
   respawning.
 
